@@ -1,0 +1,9 @@
+## Interface: 110200
+## Title: Forever Guild Export
+## Notes: Exporte le roster, l'equipement, les metiers et les recettes connues vers l'outil de guilde.
+## Author: Ma guilde
+## Version: 0.1.0
+## SavedVariables: ForeverGuildExportDB
+
+json.lua
+ForeverGuildExport.lua

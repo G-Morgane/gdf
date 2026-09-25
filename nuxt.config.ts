@@ -1,0 +1,40 @@
+export default defineNuxtConfig({
+  compatibilityDate: '2026-09-01',
+  devtools: { enabled: true },
+  modules: ['@nuxt/ui', 'nuxt-auth-utils', '@vueuse/nuxt'],
+  css: ['~/assets/css/main.css'],
+  runtimeConfig: {
+    databaseUrl: process.env.DATABASE_URL ?? 'postgres://guild:guild@localhost:5432/guild',
+    discordGuildId: process.env.DISCORD_GUILD_ID ?? '',
+    discordOfficerRoleId: process.env.DISCORD_OFFICER_ROLE_ID ?? '',
+    raidHelper: {
+      apiKey: process.env.RAIDHELPER_API_KEY ?? '',
+      serverId: process.env.RAIDHELPER_SERVER_ID ?? ''
+    },
+    blizzard: {
+      clientId: process.env.BLIZZARD_CLIENT_ID ?? '',
+      clientSecret: process.env.BLIZZARD_CLIENT_SECRET ?? '',
+      region: process.env.BLIZZARD_REGION ?? 'eu',
+      namespaceProfile: process.env.BLIZZARD_NAMESPACE_PROFILE ?? '',
+      realmSlug: process.env.BLIZZARD_REALM_SLUG ?? '',
+      guildSlug: process.env.BLIZZARD_GUILD_SLUG ?? ''
+    },
+    wcl: {
+      clientId: process.env.WCL_CLIENT_ID ?? '',
+      clientSecret: process.env.WCL_CLIENT_SECRET ?? '',
+      guildId: process.env.WCL_GUILD_ID ?? ''
+    },
+    addonUploadToken: process.env.ADDON_UPLOAD_TOKEN ?? '',
+    public: {
+      guildName: process.env.GUILD_NAME ?? 'Ma guilde',
+      raidSize: Number(process.env.RAID_SIZE ?? 40)
+    }
+  },
+  nitro: {
+    experimental: { tasks: true },
+    scheduledTasks: {
+      '*/15 * * * *': ['sync:raidhelper'],
+      '0 */6 * * *': ['sync:blizzard']
+    }
+  }
+})

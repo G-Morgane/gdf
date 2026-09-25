@@ -1,0 +1,34 @@
+{
+  "name": "forever-guild-app",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio",
+    "addon:upload": "node scripts/upload-addon.mjs"
+  },
+  "dependencies": {
+    "@nuxt/ui": "^4",
+    "@vueuse/core": "^15.0.0",
+    "@vueuse/nuxt": "^15.0.0",
+    "drizzle-orm": "^0.44",
+    "nuxt": "^4",
+    "nuxt-auth-utils": "^0.5",
+    "postgres": "^3.4",
+    "zod": "^4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.2",
+    "drizzle-kit": "^0.31",
+    "typescript": "^5.8",
+    "vue-tsc": "^3"
+  }
+}

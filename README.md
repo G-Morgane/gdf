@@ -1,0 +1,61 @@
+# Forever Guild App
+
+Outil de guilde pour WoW Forever : roster, stuff, métiers et recettes, raids Raid-Helper avec groupes optimisés, analyses Warcraft Logs.
+
+## Stack
+
+Nuxt 4 + Nitro, Nuxt UI, Postgres via Drizzle, auth Discord (nuxt-auth-utils). Tâches cron Nitro pour les synchros.
+
+## Démarrer
+
+```bash
+cp .env.example .env      # remplir Discord, Raid-Helper, jeton addon
+docker compose up -d      # Postgres
+bun install
+bun run db:push           # crée les tables
+bun run dev
+```
+
+Discord : créer une application sur https://discord.com/developers/applications, ajouter la redirect URI `http://localhost:3000/auth/discord`, copier client id/secret dans `.env`. Renseigner `DISCORD_GUILD_ID` (id du serveur) pour limiter l'accès aux membres, et `DISCORD_OFFICER_ROLE_ID` pour les droits officier.
+
+Raid-Helper : `/apikey` dans le Discord donne la clé, `RAIDHELPER_SERVER_ID` est l'id du serveur Discord.
+
+## Sources de données
+
+| Donnée | Source | État |
+|---|---|---|
+| Roster, niveaux, classes, notes | addon ForeverGuildExport | prêt |
+| Équipement, métiers, recettes connues | addon ForeverGuildExport | prêt |
+| Roster, profils, stuff | Battle.net API | client prêt, namespace Forever pas encore publié par Blizzard |
+| Raids et inscriptions | Raid-Helper API v4 | prêt, sync toutes les 15 min |
+| Groupes optimisés | `server/utils/optimizer.ts` | prêt, heuristique buffs Classic |
+| Logs et conseils | Warcraft Logs API v2 | client + règles prêts, synchro à brancher à l'ouverture du site Forever (9 déc. 2026) |
+
+## Addon
+
+Copier `addon/ForeverGuildExport` dans `World of Warcraft/_forever_/Interface/AddOns/`. En jeu :
+
+- ouvrir la fenêtre de guilde et chaque fenêtre de métier pour déclencher les scans
+- `/fge` ouvre une fenêtre avec l'export JSON à coller sur la page Import de l'app
+- `/fge scan` force un scan
+
+Alternative sans navigateur : `ADDON_UPLOAD_TOKEN=... node scripts/upload-addon.mjs <chemin SavedVariables> http://localhost:3000`.
+
+## Structure
+
+```
+app/            pages, layout, composables
+server/api/     endpoints (roster, characters, professions, recipes, raids, addon upload, sync)
+server/tasks/   tâches cron Nitro (sync:raidhelper, sync:blizzard)
+server/utils/   clients API (raidhelper, blizzard, wcl), optimiseur, moteur de conseils
+server/db/      schéma Drizzle
+addon/          addon Lua
+scripts/        upload SavedVariables
+```
+
+## À faire
+
+- Brancher `sync:wcl` (rapports guilde, rankings par joueur, table consommables) quand WCL ouvre Forever.
+- Lier personnages et comptes Discord (main/reroll).
+- Poster la composition dans Raid-Helper via le comp tool (`PATCH /comps/:id`).
+- Historique de présence via `GET /servers/:id/attendance`.

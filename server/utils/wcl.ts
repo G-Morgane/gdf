@@ -1,0 +1,77 @@
+/**
+ * Client Warcraft Logs API v2 (GraphQL, client credentials, 3 600 points/heure).
+ * Doc : https://www.warcraftlogs.com/api/docs
+ * Le site Forever de WCL n'ouvrira qu'avec les premiers raids (9 dec. 2026) :
+ * l'URL de base est parametrable pour basculer le moment venu.
+ */
+const OAUTH_URL = 'https://www.warcraftlogs.com/oauth/token'
+const API_URL = process.env.WCL_API_URL ?? 'https://www.warcraftlogs.com/api/v2/client'
+
+let cachedToken: { value: string, expiresAt: number } | null = null
+
+async function getToken(): Promise<string> {
+  const { wcl } = useRuntimeConfig()
+  if (!wcl.clientId) throw createError({ statusCode: 500, statusMessage: 'WCL_CLIENT_ID manquant' })
+  if (cachedToken && cachedToken.expiresAt > Date.now() + 60_000) return cachedToken.value
+  const res = await $fetch<{ access_token: string, expires_in: number }>(OAUTH_URL, {
+    method: 'POST',
+    body: new URLSearchParams({ grant_type: 'client_credentials' }),
+    headers: { Authorization: 'Basic ' + Buffer.from(`${wcl.clientId}:${wcl.clientSecret}`).toString('base64') }
+  })
+  cachedToken = { value: res.access_token, expiresAt: Date.now() + res.expires_in * 1000 }
+  return cachedToken.value
+}
+
+export async function wclQuery<T>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const token = await getToken()
+  const res = await $fetch<{ data: T, errors?: Array<{ message: string }> }>(API_URL, {
+    method: 'POST',
+    body: { query, variables },
+    headers: { Authorization: `Bearer ${token}` }
+  })
+  if (res.errors?.length) throw createError({ statusCode: 502, statusMessage: res.errors.map(e => e.message).join('; ') })
+  return res.data
+}
+
+export const GUILD_REPORTS_QUERY = /* GraphQL */ `
+  query GuildReports($guildId: Int!, $limit: Int!) {
+    reportData {
+      reports(guildID: $guildId, limit: $limit) {
+        data { code title startTime endTime zone { name } }
+      }
+    }
+  }
+`
+
+export const REPORT_FIGHTS_QUERY = /* GraphQL */ `
+  query ReportFights($code: String!) {
+    reportData {
+      report(code: $code) {
+        code title startTime endTime zone { name }
+        fights(killType: Encounters) { id name kill difficulty startTime endTime }
+        masterData { actors(type: "Player") { id name type subType } }
+      }
+    }
+  }
+`
+
+/** Rankings par joueur pour un combat (parse %, amount). metric = dps | hps */
+export const FIGHT_RANKINGS_QUERY = /* GraphQL */ `
+  query FightRankings($code: String!, $fightIds: [Int]!, $metric: CharacterRankingMetricType!) {
+    reportData {
+      report(code: $code) {
+        rankings(fightIDs: $fightIds, playerMetric: $metric)
+      }
+    }
+  }
+`
+
+export const FIGHT_TABLE_QUERY = /* GraphQL */ `
+  query FightTable($code: String!, $fightIds: [Int]!, $dataType: TableDataType!) {
+    reportData {
+      report(code: $code) {
+        table(fightIDs: $fightIds, dataType: $dataType)
+      }
+    }
+  }
+`

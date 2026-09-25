@@ -5,6 +5,7 @@ export default defineConfig({
   out: './drizzle',
   dialect: 'postgresql',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgres://guild:guild@localhost:5432/guild'
+    // Migrations : connexion directe ou session (port 5432), pas le pooler transaction (6543)
+    url: process.env.DATABASE_DIRECT_URL ?? process.env.DATABASE_URL ?? 'postgres://guild:guild@localhost:5432/guild'
   }
 })

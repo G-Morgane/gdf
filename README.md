@@ -10,11 +10,20 @@ Nuxt 4 + Nitro, Nuxt UI, Postgres via Drizzle, auth Discord (nuxt-auth-utils). T
 
 ```bash
 cp .env.example .env      # remplir Discord, Raid-Helper, jeton addon
-docker compose up -d      # Postgres
+docker compose up -d      # Postgres local (inutile avec Supabase)
 bun install
 bun run db:push           # crée les tables
 bun run dev
 ```
+
+### Base sur Supabase
+
+Créer un projet sur https://supabase.com, puis dans Project Settings > Database copier deux chaînes :
+
+- pooler **Transaction** (port 6543) dans `DATABASE_URL`, utilisée par l'app
+- pooler **Session** (port 5432) dans `DATABASE_DIRECT_URL`, utilisée par `db:push` et les migrations
+
+Le pooler transaction n'accepte pas les prepared statements : le client les désactive automatiquement quand l'URL contient `pooler.supabase.com:6543`. Le plan gratuit met le projet en pause après 7 jours sans requête, l'app hébergée avec sa synchro Raid-Helper toutes les 15 min suffit à le garder actif.
 
 Discord : créer une application sur https://discord.com/developers/applications, ajouter la redirect URI `http://localhost:3000/auth/discord`, copier client id/secret dans `.env`. Renseigner `DISCORD_GUILD_ID` (id du serveur) pour limiter l'accès aux membres, et `DISCORD_OFFICER_ROLE_ID` pour les droits officier.
 

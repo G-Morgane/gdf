@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const route = useRoute()
 const { data, refresh } = await useFetch(`/api/raids/${route.params.id}`)
-const { user } = useUserSession()
+const { me } = useMe()
 const { formatDate } = useWow()
 const { public: { raidSize: defaultSize } } = useRuntimeConfig()
 const raidSize = ref(defaultSize)
@@ -51,7 +51,7 @@ async function optimize(save = false) {
           <span class="font-medium">Composition proposée</span>
           <UInput v-model.number="raidSize" type="number" class="w-24 ml-auto" size="sm" />
           <UButton label="Optimiser" icon="i-lucide-sparkles" :loading="loading" size="sm" @click="optimize(false)" />
-          <UButton v-if="(user as any)?.isOfficer && proposal" label="Enregistrer" variant="soft" size="sm" @click="optimize(true)" />
+          <UButton v-if="me?.isOfficer && proposal" label="Enregistrer" variant="soft" size="sm" @click="optimize(true)" />
         </div>
       </template>
       <template v-if="proposal">

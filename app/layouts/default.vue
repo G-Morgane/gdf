@@ -1,5 +1,5 @@
 <script setup lang="ts">
-const { loggedIn, user, clear } = useUserSession()
+const { loggedIn, me, clear, authDisabled } = useMe()
 const { public: { guildName } } = useRuntimeConfig()
 const links = [
   { label: 'Roster', to: '/roster', icon: 'i-lucide-users' },
@@ -23,10 +23,10 @@ async function logout() {
           <UButton v-for="l in links" :key="l.to" :to="l.to" :icon="l.icon" :label="l.label" variant="ghost" color="neutral" size="sm" />
         </nav>
         <div class="ml-auto flex items-center gap-3">
-          <template v-if="loggedIn && user">
-            <UBadge v-if="(user as any).isOfficer" color="primary" variant="subtle">Officier</UBadge>
-            <span class="text-sm">{{ (user as any).username }}</span>
-            <UButton icon="i-lucide-log-out" variant="ghost" color="neutral" size="sm" @click="logout" />
+          <template v-if="loggedIn && me">
+            <UBadge v-if="me.isOfficer" color="primary" variant="subtle">Officier</UBadge>
+            <span class="text-sm">{{ me.username }}</span>
+            <UButton v-if="!authDisabled" icon="i-lucide-log-out" variant="ghost" color="neutral" size="sm" @click="logout" />
           </template>
           <UButton v-else to="/auth/discord" external icon="i-simple-icons-discord" label="Connexion Discord" size="sm" />
         </div>

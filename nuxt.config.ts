@@ -4,6 +4,7 @@ export default defineNuxtConfig({
   modules: ['@nuxt/ui', 'nuxt-auth-utils', '@vueuse/nuxt'],
   css: ['~/assets/css/main.css'],
   runtimeConfig: {
+    authDisabled: process.env.AUTH_DISABLED === 'true',
     databaseUrl: process.env.DATABASE_URL ?? 'postgres://guild:guild@localhost:5432/guild',
     discordGuildId: process.env.DISCORD_GUILD_ID ?? '',
     discordOfficerRoleId: process.env.DISCORD_OFFICER_ROLE_ID ?? '',
@@ -26,6 +27,7 @@ export default defineNuxtConfig({
     },
     addonUploadToken: process.env.ADDON_UPLOAD_TOKEN ?? '',
     public: {
+      authDisabled: process.env.AUTH_DISABLED === 'true',
       guildName: process.env.GUILD_NAME ?? 'Ma guilde',
       raidSize: Number(process.env.RAID_SIZE ?? 40)
     }

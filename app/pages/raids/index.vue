@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const { data: raids, refresh } = await useFetch('/api/raids')
-const { user } = useUserSession()
+const { me } = useMe()
 const { formatDate } = useWow()
 const syncing = ref(false)
 const toast = useToast()
@@ -20,7 +20,7 @@ async function sync() {
   <div class="space-y-4">
     <div class="flex items-center gap-4">
       <h1 class="text-2xl font-semibold">Raids</h1>
-      <UButton v-if="(user as any)?.isOfficer" class="ml-auto" icon="i-lucide-refresh-cw" label="Synchroniser Raid-Helper" :loading="syncing" variant="soft" @click="sync" />
+      <UButton v-if="me?.isOfficer" class="ml-auto" icon="i-lucide-refresh-cw" label="Synchroniser Raid-Helper" :loading="syncing" variant="soft" @click="sync" />
     </div>
     <ul class="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
       <li v-for="r in raids" :key="r.id" class="p-4 flex items-center gap-4">

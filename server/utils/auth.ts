@@ -7,8 +7,12 @@ export interface SessionUser {
   isOfficer: boolean
 }
 
+/** Utilisateur fictif quand AUTH_DISABLED=true (dev sans Discord). */
+export const DEV_USER: SessionUser = { id: 'dev', username: 'Dev', avatar: null, isOfficer: true }
+
 /** Renvoie l'utilisateur connecte ou 401. */
 export async function requireUser(event: H3Event): Promise<SessionUser> {
+  if (useRuntimeConfig().authDisabled) return DEV_USER
   const session = await requireUserSession(event)
   return session.user as SessionUser
 }

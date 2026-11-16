@@ -1,12 +1,17 @@
 import { z } from 'zod'
+import { statsFromWowApi } from '#shared/utils/stats'
+
+// json.lua serialise une table vide en [] : des stats vides arrivent donc en tableau
+const rawStats = z.preprocess(v => (Array.isArray(v) ? {} : v), z.record(z.string(), z.number()).optional())
 
 /**
  * Reception de l'export de l'addon ForeverGuildExport.
  * Deux sources : le script scripts/upload-addon.mjs (jeton) ou un collage dans la page /import (session).
  */
 const equipmentSchema = z.object({
-  slot: z.string(), itemId: z.number(), name: z.string(), itemLevel: z.number().optional(), quality: z.number().optional(), enchant: z.string().optional(), link: z.string().optional()
-})
+  slot: z.string(), itemId: z.number(), name: z.string(), itemLevel: z.number().optional(), quality: z.number().optional(), enchant: z.string().optional(), link: z.string().optional(),
+  stats: rawStats
+}).transform(e => ({ ...e, stats: statsFromWowApi(e.stats) }))
 const characterSchema = z.object({
   name: z.string(),
   realm: z.string().default('forever'),
@@ -23,15 +28,20 @@ const rosterSchema = z.object({
   name: z.string(), realm: z.string().default('forever'), className: z.string().optional(), level: z.number().optional(),
   rank: z.string().optional(), rankIndex: z.number().optional(), note: z.string().optional(), officerNote: z.string().optional(), lastOnline: z.number().optional()
 })
+const lootSchema = z.object({
+  player: z.string(), itemId: z.number().optional(), name: z.string().min(1), quality: z.number().optional(), itemLevel: z.number().optional(),
+  equipLoc: z.string().optional(), zone: z.string().optional(), at: z.number(), stats: rawStats
+}).transform(l => ({ ...l, stats: statsFromWowApi(l.stats) }))
 export const addonPayloadSchema = z.object({
   version: z.number().default(1),
   roster: z.array(rosterSchema).default([]),
-  characters: z.array(characterSchema).default([])
+  characters: z.array(characterSchema).default([]),
+  loot: z.array(lootSchema).default([])
 })
 
 export default defineEventHandler(async (event) => {
   const session = await getUserSession(event)
-  if (!session.user) requireAddonToken(event)
+  if (!session.user && !useRuntimeConfig().authDisabled) requireAddonToken(event)
 
   const payload = addonPayloadSchema.parse(await readBody(event))
   const db = useDb()
@@ -75,5 +85,6 @@ export default defineEventHandler(async (event) => {
     characterCount++
   }
 
-  return { roster: rosterCount, characters: characterCount }
+  const loot = await ingestDetectedLoot(payload.loot)
+  return { roster: rosterCount, characters: characterCount, loot }
 })

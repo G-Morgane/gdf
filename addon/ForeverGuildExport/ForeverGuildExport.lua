@@ -1,10 +1,12 @@
 -- ForeverGuildExport : collecte roster, equipement, metiers, recettes.
 -- /fge          ouvre la fenetre d'export (copier le JSON)
 -- /fge scan     force un scan du roster et du personnage
+-- /fge butin    nombre d'objets de raid notes ; /fge purge les efface (apres upload)
 -- Compatible API moderne (C_TradeSkillUI) avec repli sur l'API Classic (GetTradeSkillInfo).
 local ADDON, ns = ...
 
 ForeverGuildExportDB = ForeverGuildExportDB or { version = 1, roster = {}, characters = {} }
+ForeverGuildExportDB.loot = ForeverGuildExportDB.loot or {}
 
 local SLOTS = {
   [1] = 'HEAD', [2] = 'NECK', [3] = 'SHOULDER', [4] = 'SHIRT', [5] = 'CHEST', [6] = 'WAIST', [7] = 'LEGS', [8] = 'FEET',
@@ -43,7 +45,9 @@ local function scanEquipment()
       local itemName, _, quality, _, _, _, _, _, _, _, _ = GetItemInfo(link)
       local itemId = tonumber(link:match('item:(%d+)'))
       local ilvl = GetDetailedItemLevelInfo and GetDetailedItemLevelInfo(link) or select(4, GetItemInfo(link))
-      c.equipment[#c.equipment + 1] = { slot = SLOTS[slot], itemId = itemId or 0, name = itemName or '', itemLevel = ilvl, quality = quality, link = link }
+      -- Stats brutes du jeu (cles ITEM_MOD_*_SHORT, RESISTANCE*_NAME), converties cote serveur
+      local stats = GetItemStats and GetItemStats(link) or nil
+      c.equipment[#c.equipment + 1] = { slot = SLOTS[slot], itemId = itemId or 0, name = itemName or '', itemLevel = ilvl, quality = quality, link = link, stats = stats }
       if ilvl then total = total + ilvl; count = count + 1 end
     end
   end
@@ -142,11 +146,59 @@ local function scanRoster()
   print('|cff33ff99FGE|r roster : ' .. #roster .. ' membre(s)')
 end
 
+-- ---------- butin de raid ----------
+-- Lit les messages de butin du chat (« X recoit le butin : [objet] ») en raid et note les objets
+-- de qualite epique ou plus. Le site les propose ensuite comme attributions a valider.
+local LOOT_MIN_QUALITY = 4
+local LOOT_MAX_ENTRIES = 500
+
+-- Format localise du jeu (ex. LOOT_ITEM) vers motif Lua ; gere %s, %d et les formes positionnelles %1$s
+local function toPattern(fmt)
+  if not fmt then return nil end
+  local p = fmt:gsub('([%(%)%.%+%-%*%?%[%]%^%$])', '%%%1')
+  -- apres echappement, « %1$s » est devenu « %1%$s »
+  p = p:gsub('%%%d%%%$s', '(.+)'):gsub('%%s', '(.+)'):gsub('%%%d%%%$d', '(%%d+)'):gsub('%%d', '(%%d+)')
+  return '^' .. p .. '$'
+end
+local LOOT_OTHER = { toPattern(LOOT_ITEM_MULTIPLE), toPattern(LOOT_ITEM) }
+local LOOT_SELF = { toPattern(LOOT_ITEM_SELF_MULTIPLE), toPattern(LOOT_ITEM_SELF) }
+
+local function parseLoot(msg)
+  for _, pat in ipairs(LOOT_SELF) do
+    local link = pat and msg:match(pat)
+    if link then return UnitName('player'), link end
+  end
+  for _, pat in ipairs(LOOT_OTHER) do
+    local who, link = nil, nil
+    if pat then who, link = msg:match(pat) end
+    if who and link then return who, link end
+  end
+end
+
+local function onLoot(msg)
+  if not IsInRaid() then return end
+  local _, instanceType = IsInInstance()
+  if instanceType ~= 'raid' then return end
+  local who, link = parseLoot(msg)
+  if not who or not link or not link:find('|Hitem:') then return end
+  local name, _, quality, ilvl, _, _, _, _, equipLoc = GetItemInfo(link)
+  quality = quality or (C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(link))
+  if (quality or 0) < LOOT_MIN_QUALITY then return end
+  local zone = GetInstanceInfo()
+  local list = ForeverGuildExportDB.loot
+  list[#list + 1] = {
+    player = strsplit('-', who), itemId = tonumber(link:match('item:(%d+)')), name = name or link:match('%[(.-)%]') or '',
+    quality = quality, itemLevel = ilvl, equipLoc = equipLoc, zone = zone,
+    at = GetServerTime and GetServerTime() or time(), stats = GetItemStats and GetItemStats(link) or nil
+  }
+  while #list > LOOT_MAX_ENTRIES do table.remove(list, 1) end
+end
+
 -- ---------- export ----------
 local function buildPayload()
   local characters = {}
   for _, c in pairs(ForeverGuildExportDB.characters) do characters[#characters + 1] = c end
-  return { version = 1, roster = ForeverGuildExportDB.roster, characters = characters }
+  return { version = 1, roster = ForeverGuildExportDB.roster, characters = characters, loot = ForeverGuildExportDB.loot }
 end
 
 local frame
@@ -185,8 +237,10 @@ ev:RegisterEvent('TRADE_SKILL_SHOW')
 ev:RegisterEvent('TRADE_SKILL_LIST_UPDATE')
 ev:RegisterEvent('TRADE_SKILL_UPDATE')
 ev:RegisterEvent('PLAYER_LOGOUT')
-ev:SetScript('OnEvent', function(_, event)
-  if event == 'PLAYER_LOGIN' then
+ev:RegisterEvent('CHAT_MSG_LOOT')
+ev:SetScript('OnEvent', function(_, event, ...)
+  if event == 'CHAT_MSG_LOOT' then onLoot(...)
+  elseif event == 'PLAYER_LOGIN' then
     C_Timer.After(5, function()
       scanEquipment(); scanProfessionLevels()
       if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
@@ -204,6 +258,11 @@ SlashCmdList.FOREVERGUILDEXPORT = function(msg)
     scanEquipment(); scanProfessionLevels(); scanTradeSkill()
     if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end
     print('|cff33ff99FGE|r scan termine')
+  elseif msg == 'butin' then
+    print('|cff33ff99FGE|r ' .. #ForeverGuildExportDB.loot .. ' objet(s) de raid note(s)')
+  elseif msg == 'purge' then
+    ForeverGuildExportDB.loot = {}
+    print('|cff33ff99FGE|r butin note efface')
   else
     showExport()
   end

@@ -1,0 +1,90 @@
+<script setup lang="ts">
+import type { EquipmentItem } from '~~/server/db/schema'
+
+/** Objet BiS vise pour une case, compare a l'objet porte dans l'infobulle. */
+export interface BisCompare {
+  id: number
+  name: string
+  itemLevel: number | null
+  quality: number | null
+  source: string | null
+  rank: number
+  obtained: boolean
+  gain: number | null
+  stats?: ItemStats
+}
+
+/**
+ * Un emplacement d'equipement : case bordee de la couleur de qualite, infobulle facon jeu.
+ * Avec `compare`, l'infobulle montre l'objet porte puis les objets BiS vises, cote a cote.
+ */
+const props = defineProps<{
+  item?: EquipmentItem
+  slotLabel: string
+  icon: string
+  color?: string
+  tooltipSide: 'left' | 'right' | 'top'
+  compare?: BisCompare[]
+  /** pending : un BiS reste a obtenir ; done : la case porte deja son BiS */
+  bisState?: 'pending' | 'done' | null
+}>()
+const emit = defineEmits<{ click: [] }>()
+
+const hasTooltip = computed(() => !!props.item || !!props.compare?.length)
+const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité ${b.rank}`
+</script>
+
+<template>
+  <div class="group relative shrink-0" tabindex="0" @click="emit('click')">
+    <div
+      class="slot flex size-11 items-center justify-center rounded"
+      :class="[item ? 'slot-filled' : 'slot-empty', bisState === 'pending' && 'slot-bis-pending']"
+      :style="item ? { '--q': color } : undefined"
+    >
+      <UIcon :name="icon" class="size-7" :style="{ color: item ? color : undefined }" :class="!item && 'text-neutral-700'" />
+      <span v-if="item?.itemLevel" class="absolute bottom-0 right-0.5 text-[10px] font-bold tabular-nums text-white drop-shadow-[0_1px_1px_#000]">{{ item.itemLevel }}</span>
+      <span v-if="bisState === 'pending'" class="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full border border-gold-500 bg-black text-[9px] text-gold-300" title="BiS à obtenir">★</span>
+      <span v-else-if="bisState === 'done'" class="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full border border-green-600 bg-black text-[9px] text-green-400" title="BiS porté">✓</span>
+    </div>
+
+    <div
+      v-if="hasTooltip"
+      class="pointer-events-none invisible absolute z-30 flex gap-1.5 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100"
+      :class="{
+        'left-full top-0 ml-2': tooltipSide === 'right',
+        'right-full top-0 mr-2 flex-row-reverse': tooltipSide === 'left',
+        'bottom-full left-1/2 mb-2 -translate-x-1/2': tooltipSide === 'top'
+      }"
+    >
+      <ItemTooltip
+        :name="item?.name" :item-level="item?.itemLevel" :quality="item?.quality" :slot-label="slotLabel" :enchant="item?.enchant"
+        :item-id="item?.itemId || null" :stats="item?.stats" :header="compare?.length ? 'Équipé actuellement' : undefined"
+      />
+      <ItemTooltip
+        v-for="b in compare" :key="b.id"
+        :name="b.name" :item-level="b.itemLevel" :quality="b.quality" :slot-label="slotLabel" :source="b.source"
+        :header="bisHeader(b)" :header-tone="b.obtained ? 'green' : 'gold'" :gain="b.obtained ? null : b.gain"
+        :stats="b.stats" :compare-to="b.obtained ? undefined : (item?.stats ?? {})"
+      />
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.slot {
+  position: relative;
+  background: linear-gradient(145deg, #2a2620, #121010);
+  box-shadow: inset 0 0 6px rgb(0 0 0 / 0.9);
+}
+.slot-filled {
+  border: 2px solid var(--q);
+  box-shadow: inset 0 0 8px rgb(0 0 0 / 0.9), 0 0 6px color-mix(in srgb, var(--q) 45%, transparent);
+}
+.slot-empty {
+  border: 2px solid #3a332a;
+}
+.slot-bis-pending {
+  outline: 1px dashed var(--color-gold-600);
+  outline-offset: 2px;
+}
+</style>

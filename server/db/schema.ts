@@ -1,4 +1,6 @@
 import { pgTable, text, integer, timestamp, jsonb, boolean, serial, uniqueIndex, index, real } from 'drizzle-orm/pg-core'
+import type { PerfDetails } from '../utils/gameplay'
+import type { ItemStats } from '../../shared/utils/stats'
 
 /** Utilisateurs Discord autorises (membres du serveur de la guilde). */
 export const users = pgTable('users', {
@@ -24,6 +26,7 @@ export const characters = pgTable('characters', {
   officerNote: text('officer_note'),
   ownerDiscordId: text('owner_discord_id').references(() => users.id),
   isMain: boolean('is_main').notNull().default(false),
+  specName: text('spec_name'), // specialisation jouee en raid (saisie a la main)
   averageItemLevel: real('average_item_level'),
   equipment: jsonb('equipment').$type<EquipmentItem[]>().notNull().default([]),
   source: text('source').notNull().default('addon'), // addon | blizzard
@@ -131,7 +134,7 @@ export const playerPerformances = pgTable('player_performances', {
   ilvlParsePercent: real('ilvl_parse_percent'),
   deaths: integer('deaths').notNull().default(0),
   activePercent: real('active_percent'),
-  details: jsonb('details').$type<Record<string, unknown>>().notNull().default({})
+  details: jsonb('details').$type<PerfDetails>().notNull().default({})
 }, t => [
   index('perf_report_fight').on(t.reportCode, t.fightId),
   index('perf_character').on(t.characterName)
@@ -145,8 +148,50 @@ export const performanceAdvice = pgTable('performance_advice', {
   severity: text('severity').notNull(), // info | warning | critical
   rule: text('rule').notNull(),
   message: text('message').notNull(),
+  tip: text('tip'),
+  impact: real('impact').notNull().default(0),
   createdAt: timestamp('created_at').notNull().defaultNow()
 })
+
+/** Catalogue d'objets de raid, alimente a la saisie (BiS, stuff, attributions). */
+export const items = pgTable('items', {
+  id: serial('id').primaryKey(),
+  name: text('name').notNull(),
+  slot: text('slot'), // HEAD, FINGER, TRINKET, MAIN_HAND... (FINGER/TRINKET couvrent les deux emplacements)
+  itemLevel: integer('item_level'),
+  quality: integer('quality'),
+  source: text('source'), // boss ou origine (Ragnaros, Artisanat...)
+  wowItemId: integer('wow_item_id'),
+  stats: jsonb('stats').$type<ItemStats>().notNull().default({}),
+  createdAt: timestamp('created_at').notNull().defaultNow()
+}, t => [uniqueIndex('items_name').on(t.name)])
+
+/** Liste BiS voulue par un personnage. rank 1 = priorite la plus haute. */
+export const bisEntries = pgTable('bis_entries', {
+  id: serial('id').primaryKey(),
+  characterId: integer('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  itemId: integer('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+  rank: integer('rank').notNull().default(1),
+  note: text('note'),
+  obtainedAt: timestamp('obtained_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow()
+}, t => [uniqueIndex('bis_character_item').on(t.characterId, t.itemId), index('bis_item').on(t.itemId)])
+
+/** Historique des attributions de butin. */
+export const lootAwards = pgTable('loot_awards', {
+  id: serial('id').primaryKey(),
+  itemId: integer('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+  characterId: integer('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  eventId: text('event_id').references(() => raidEvents.id, { onDelete: 'set null' }),
+  kind: text('kind').notNull().default('bis'), // bis | upgrade | offspec
+  status: text('status').notNull().default('confirmed'), // confirmed | pending (detecte par l'addon, a valider)
+  origin: text('origin').notNull().default('manual'), // manual | addon
+  zone: text('zone'),
+  score: real('score'), // score de recommandation au moment de l'attribution
+  note: text('note'),
+  awardedBy: text('awarded_by'),
+  awardedAt: timestamp('awarded_at').notNull().defaultNow()
+}, t => [index('awards_character').on(t.characterId), index('awards_item').on(t.itemId)])
 
 // ----- types partages -----
 export interface EquipmentItem {
@@ -157,6 +202,7 @@ export interface EquipmentItem {
   quality?: number
   enchant?: string
   link?: string
+  stats?: ItemStats
 }
 
 export interface ProfessionInfo {

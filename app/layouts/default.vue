@@ -2,11 +2,14 @@
 const { loggedIn, me, clear, authDisabled } = useMe()
 const { public: { guildName } } = useRuntimeConfig()
 const links = [
-  { label: 'Roster', to: '/roster', icon: 'i-lucide-users' },
-  { label: 'Métiers', to: '/professions', icon: 'i-lucide-hammer' },
-  { label: 'Raids', to: '/raids', icon: 'i-lucide-swords' },
-  { label: 'Logs', to: '/logs', icon: 'i-lucide-chart-line' },
-  { label: 'Import', to: '/import', icon: 'i-lucide-upload' }
+  { label: 'Roster', to: '/roster', icon: 'i-game-icons-three-friends' },
+  { label: 'Classes', to: '/classes', icon: 'i-game-icons-swords-emblem' },
+  { label: 'Butin', to: '/loot', icon: 'i-game-icons-chest' },
+  { label: 'Objets', to: '/items', icon: 'i-game-icons-swap-bag' },
+  { label: 'Métiers', to: '/professions', icon: 'i-game-icons-anvil' },
+  { label: 'Raids', to: '/raids', icon: 'i-game-icons-crossed-swords' },
+  { label: 'Logs', to: '/logs', icon: 'i-game-icons-scroll-unfurled' },
+  { label: 'Import', to: '/import', icon: 'i-game-icons-open-treasure-chest' }
 ]
 async function logout() {
   await clear()
@@ -15,12 +18,12 @@ async function logout() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-neutral-50 dark:bg-neutral-950">
-    <header class="border-b border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
+  <div class="min-h-screen">
+    <header class="wow-topbar sticky top-0 z-40">
       <div class="mx-auto max-w-7xl px-4 h-14 flex items-center gap-6">
-        <NuxtLink to="/" class="font-semibold text-lg">{{ guildName }}</NuxtLink>
-        <nav v-if="loggedIn" class="flex items-center gap-1">
-          <UButton v-for="l in links" :key="l.to" :to="l.to" :icon="l.icon" :label="l.label" variant="ghost" color="neutral" size="sm" />
+        <NuxtLink to="/" class="flex shrink-0 items-center gap-2 font-[family-name:var(--font-display)] text-lg font-bold text-gold-400 [text-shadow:0_1px_0_#000]"><UIcon name="i-game-icons-lion" class="size-7 text-gold-500" />{{ guildName }}</NuxtLink>
+        <nav v-if="loggedIn" class="flex items-center gap-1 overflow-x-auto self-end">
+          <UButton v-for="l in links" :key="l.to" :to="l.to" :icon="l.icon" :label="l.label" variant="ghost" color="neutral" class="wow-tab h-11" active-class="wow-tab-active" />
         </nav>
         <div class="ml-auto flex items-center gap-3">
           <template v-if="loggedIn && me">

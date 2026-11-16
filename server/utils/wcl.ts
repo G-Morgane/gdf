@@ -48,12 +48,34 @@ export const REPORT_FIGHTS_QUERY = /* GraphQL */ `
     reportData {
       report(code: $code) {
         code title startTime endTime zone { name }
-        fights(killType: Encounters) { id name kill difficulty startTime endTime }
-        masterData { actors(type: "Player") { id name type subType } }
+        fights(killType: Encounters) { id name kill difficulty startTime endTime friendlyPlayers }
+        masterData { actors(type: "Player") { id name type subType } abilities { gameID name } }
       }
     }
   }
 `
+
+/**
+ * Tout ce qu'il faut pour analyser un combat, en une requete (alias GraphQL) :
+ * tables degats/soins/morts, buffs au pull (CombatantInfo), sorts lances filtres
+ * sur les potions et cooldowns, degats evitables si le boss en a une liste.
+ */
+export function fightDetailsQuery(castFilter: string, avoidFilter: string | null) {
+  return /* GraphQL */ `
+    query FightDetails($code: String!, $fightIds: [Int]!) {
+      reportData {
+        report(code: $code) {
+          damage: table(fightIDs: $fightIds, dataType: DamageDone)
+          healing: table(fightIDs: $fightIds, dataType: Healing)
+          deaths: table(fightIDs: $fightIds, dataType: Deaths)
+          combatants: events(fightIDs: $fightIds, dataType: CombatantInfo, limit: 1000) { data }
+          casts: events(fightIDs: $fightIds, dataType: Casts, hostilityType: Friendlies, limit: 10000, filterExpression: ${JSON.stringify(castFilter)}) { data nextPageTimestamp }
+          ${avoidFilter ? `avoidable: table(fightIDs: $fightIds, dataType: DamageTaken, filterExpression: ${JSON.stringify(avoidFilter)})` : ''}
+        }
+      }
+    }
+  `
+}
 
 /** Rankings par joueur pour un combat (parse %, amount). metric = dps | hps */
 export const FIGHT_RANKINGS_QUERY = /* GraphQL */ `

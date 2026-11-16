@@ -10,8 +10,8 @@ const loading = ref(false)
 const toast = useToast()
 
 const byRole = computed(() => {
-  const out: Record<string, any[]> = { Tank: [], Healer: [], Melee: [], Ranged: [], Autre: [] }
-  for (const s of data.value?.signups ?? []) (out[s.role ?? 'Autre'] ??= []).push(s)
+  const out: Record<string, any[]> = { Tank: [], Healer: [], Melee: [], Ranged: [], Absent: [] }
+  for (const s of data.value?.signups ?? []) (out[s.role ?? 'Absent'] ??= []).push(s)
   return out
 })
 
@@ -70,11 +70,17 @@ async function optimize(save = false) {
       <p v-else class="text-neutral-500">Clique sur Optimiser pour proposer des groupes à partir des inscrits.</p>
     </UCard>
 
-    <UCard v-if="data.compositions.length">
-      <template #header><span class="font-medium">Compositions enregistrées</span></template>
-      <ul class="text-sm space-y-1">
-        <li v-for="c in data.compositions" :key="c.id">{{ formatDate(c.createdAt) }}, score {{ c.score }}, {{ c.groups.length }} groupes</li>
-      </ul>
+    <UCard v-if="data.compositions[0]">
+      <template #header><span class="font-medium">Composition enregistrée</span><span class="ml-2 text-xs text-neutral-500">{{ formatDate(data.compositions[0].createdAt) }}, score {{ data.compositions[0].score }}</span></template>
+      <div class="grid gap-3 md:grid-cols-4">
+        <div v-for="g in data.compositions[0].groups" :key="g.index" class="rounded border border-neutral-200 dark:border-neutral-800 p-3">
+          <p class="text-xs uppercase text-neutral-500 mb-1">Groupe {{ g.index }}</p>
+          <ul class="text-sm space-y-0.5">
+            <li v-for="m in g.members" :key="m.name"><ClassBadge :class-name="m.className" :label="m.name" /><span class="text-xs text-neutral-500 ml-1">{{ m.specName }}</span></li>
+          </ul>
+        </div>
+      </div>
+      <p v-if="data.compositions[0].bench.length" class="mt-3 text-sm">Banc : {{ data.compositions[0].bench.join(', ') }}</p>
     </UCard>
   </div>
 </template>

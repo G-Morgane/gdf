@@ -1,2 +1,127 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
+
+/* Theme inspire de l'interface de WoW : fonds cuir sombre, cadres dores, titres facon Friz Quadrata */
+@theme static {
+  --font-sans: 'Roboto Condensed', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Cinzel', Georgia, serif;
+
+  /* Or de l'interface (jaune des titres du jeu = #ffd100) */
+  --color-gold-50: #fffbea;
+  --color-gold-100: #fff3c4;
+  --color-gold-200: #ffe58a;
+  --color-gold-300: #ffd84f;
+  --color-gold-400: #ffd100;
+  --color-gold-500: #e0b100;
+  --color-gold-600: #b88a12;
+  --color-gold-700: #8f6a12;
+  --color-gold-800: #6b4f14;
+  --color-gold-900: #4a3712;
+  --color-gold-950: #2a1f0a;
+}
+
+.dark {
+  --ui-bg: #0d0a07;
+  --ui-bg-muted: #17120c;
+  --ui-bg-elevated: #1d160e;
+  --ui-bg-accented: #2a2016;
+  --ui-border: #3d2f1c;
+  --ui-border-muted: #4a3920;
+  --ui-border-accented: #6b532c;
+  --ui-text: #e9dfc6;
+  --ui-text-toned: #d4c6a5;
+  --ui-text-highlighted: #fff7e0;
+  --ui-text-muted: #a8977a;
+  --ui-text-dimmed: #7d6e57;
+  --ui-primary: var(--color-gold-400);
+}
+
+body {
+  background-color: #0b0805;
+  background-image:
+    radial-gradient(ellipse at 50% -10%, rgb(120 70 20 / 0.25), transparent 60%),
+    radial-gradient(ellipse at 50% 120%, rgb(0 0 0 / 0.9), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-attachment: fixed;
+}
+
+h1 {
+  font-family: var(--font-display);
+  color: var(--color-gold-400);
+  text-shadow: 0 1px 0 #000, 0 0 12px rgb(255 180 0 / 0.15);
+  letter-spacing: 0.02em;
+}
+
+/* Cadre de fenetre : bordure doree, filet interieur, ombre portee */
+.wow-panel {
+  position: relative;
+  background: linear-gradient(180deg, rgb(32 24 15 / 0.96), rgb(13 10 7 / 0.98));
+  border: 1px solid #6b532c;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgb(255 230 160 / 0.1), 0 10px 28px rgb(0 0 0 / 0.55);
+}
+.wow-panel::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgb(199 156 62 / 0.18);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.wow-panel-header {
+  font-family: var(--font-display);
+  color: var(--color-gold-400);
+  text-shadow: 0 1px 0 #000;
+  background: linear-gradient(180deg, rgb(70 45 18 / 0.45), transparent);
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, #8f6a12 20%, #c79c3e 50%, #8f6a12 80%, transparent) 1;
+}
+.wow-panel-header .text-neutral-500,
+.wow-panel-header .text-sm {
+  font-family: var(--font-sans);
+  text-shadow: none;
+}
+
+/* Bouton rouge a bord dore du jeu */
+.wow-btn {
+  font-family: var(--font-display);
+  color: var(--color-gold-300);
+  background: linear-gradient(180deg, #9e1a10 0%, #6e0d07 55%, #4a0603 100%);
+  border: 1px solid #c79c3e;
+  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgb(255 200 150 / 0.35), inset 0 -2px 4px rgb(0 0 0 / 0.5);
+  text-shadow: 0 1px 0 #000;
+}
+.wow-btn:hover {
+  color: #fff3c4;
+  background: linear-gradient(180deg, #b8231a 0%, #82110a 55%, #560805 100%);
+}
+
+/* Onglets de navigation */
+.wow-tab {
+  font-family: var(--font-display);
+  color: #c9b48a;
+  border-radius: 3px 3px 0 0;
+}
+.wow-tab:hover {
+  color: var(--color-gold-400);
+  background: rgb(255 209 0 / 0.06);
+}
+.wow-tab-active {
+  color: var(--color-gold-400);
+  background: linear-gradient(180deg, transparent, rgb(255 209 0 / 0.1));
+  box-shadow: inset 0 -2px 0 var(--color-gold-500);
+}
+
+.wow-topbar {
+  background: linear-gradient(180deg, #1f170e, #0f0b07);
+  border-bottom: 1px solid #6b532c;
+  box-shadow: 0 1px 0 #000, 0 6px 18px rgb(0 0 0 / 0.6);
+}
+
+/* En-tetes de tableaux facon infobulle du jeu */
+table thead {
+  color: #b8954a;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}

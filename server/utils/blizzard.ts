@@ -65,6 +65,30 @@ export async function fetchCharacterProfessions(name: string) {
   }
 }
 
+/** Fiche d'objet (donnees de jeu, namespace static). Renvoie null si 404 ou namespace non configure. */
+export async function fetchItem(itemId: number) {
+  const { blizzard } = useRuntimeConfig()
+  if (!blizzard.clientId || !blizzard.namespaceStatic) return null
+  const token = await getToken()
+  try {
+    return await $fetch<Record<string, any>>(`https://${blizzard.region}.api.blizzard.com/data/wow/item/${itemId}`, {
+      query: { namespace: blizzard.namespaceStatic, locale: 'fr_FR' },
+      headers: { Authorization: `Bearer ${token}` }
+    })
+  } catch (e: any) {
+    if (e?.statusCode === 404) return null
+    throw e
+  }
+}
+
+/** inventory_type Blizzard vers nos emplacements d'objet. */
+export const SLOT_BY_INVENTORY_TYPE: Record<string, string> = {
+  HEAD: 'HEAD', NECK: 'NECK', SHOULDER: 'SHOULDER', CLOAK: 'BACK', CHEST: 'CHEST', ROBE: 'CHEST', WRIST: 'WRIST', HAND: 'HANDS',
+  WAIST: 'WAIST', LEGS: 'LEGS', FEET: 'FEET', FINGER: 'FINGER', TRINKET: 'TRINKET', WEAPON: 'MAIN_HAND', WEAPONMAINHAND: 'MAIN_HAND',
+  TWOHWEAPON: 'TWO_HAND', WEAPONOFFHAND: 'OFF_HAND', SHIELD: 'OFF_HAND', HOLDABLE: 'OFF_HAND', RANGED: 'RANGED', RANGEDRIGHT: 'RANGED',
+  THROWN: 'RANGED', RELIC: 'RANGED'
+}
+
 /** playable_class id vers classFileName. */
 export const CLASS_BY_ID: Record<number, string> = {
   1: 'WARRIOR', 2: 'PALADIN', 3: 'HUNTER', 4: 'ROGUE', 5: 'PRIEST', 7: 'SHAMAN', 8: 'MAGE', 9: 'WARLOCK', 11: 'DRUID'

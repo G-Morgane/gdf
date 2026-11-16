@@ -38,7 +38,11 @@ Raid-Helper : `/apikey` dans le Discord donne la clé, `RAIDHELPER_SERVER_ID` es
 | Roster, profils, stuff | Battle.net API | client prêt, namespace Forever pas encore publié par Blizzard |
 | Raids et inscriptions | Raid-Helper API v4 | prêt, sync toutes les 15 min |
 | Groupes optimisés | `server/utils/optimizer.ts` | prêt, heuristique buffs Classic |
-| Logs et conseils | Warcraft Logs API v2 | client + règles prêts, synchro à brancher à l'ouverture du site Forever (9 déc. 2026) |
+| Logs, gameplay, consommables, conseils | Warcraft Logs API v2 | synchro `sync:wcl` prête (toutes les 30 min), non testée contre l'API réelle avant l'ouverture du site Forever (9 déc. 2026) |
+
+## Analyse des performances
+
+Pour chaque joueur et chaque combat, la synchro WCL stocke dans `player_performances.details` : consommables au pull (flacon, élixirs, nourriture, arme) et potions lancées, usage des cooldowns majeurs, morts (moment et capacité), dégâts évitables comparés à la médiane du raid, overheal. Le moteur `server/utils/advice.ts` en tire des conseils notés par impact. La fiche joueur affiche le top 3 sur les 4 derniers raids.
 
 ## Addon
 
@@ -56,7 +60,7 @@ Alternative sans navigateur : `ADDON_UPLOAD_TOKEN=... node scripts/upload-addon.
 app/            pages, layout, composables
 server/api/     endpoints (roster, characters, professions, recipes, raids, addon upload, sync)
 server/tasks/   tâches cron Nitro (sync:raidhelper, sync:blizzard)
-server/utils/   clients API (raidhelper, blizzard, wcl), optimiseur, moteur de conseils
+server/utils/   clients API (raidhelper, blizzard, wcl, wclSync), optimiseur, analyse (consumables, gameplay), moteur de conseils (advice)
 server/db/      schéma Drizzle
 addon/          addon Lua
 scripts/        upload SavedVariables
@@ -64,7 +68,8 @@ scripts/        upload SavedVariables
 
 ## À faire
 
-- Brancher `sync:wcl` (rapports guilde, rankings par joueur, table consommables) quand WCL ouvre Forever.
+- Au premier rapport Forever : vérifier la forme des réponses WCL (tables, auras CombatantInfo, `filterExpression`) dans `server/utils/wclSync.ts`.
+- Compléter les noms Forever dans `server/utils/consumables.ts` (consommables) et `server/utils/gameplay.ts` (cooldowns, capacités évitables par boss).
 - Lier personnages et comptes Discord (main/reroll).
 - Poster la composition dans Raid-Helper via le comp tool (`PATCH /comps/:id`).
 - Historique de présence via `GET /servers/:id/attendance`.

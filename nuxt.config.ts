@@ -3,6 +3,8 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   modules: ['@nuxt/ui', 'nuxt-auth-utils', '@vueuse/nuxt'],
   css: ['~/assets/css/main.css'],
+  // Interface facon jeu : toujours en sombre
+  colorMode: { preference: 'dark', fallback: 'dark' },
   runtimeConfig: {
     authDisabled: process.env.AUTH_DISABLED === 'true',
     databaseUrl: process.env.DATABASE_URL ?? 'postgres://guild:guild@localhost:5432/guild',
@@ -17,6 +19,7 @@ export default defineNuxtConfig({
       clientSecret: process.env.BLIZZARD_CLIENT_SECRET ?? '',
       region: process.env.BLIZZARD_REGION ?? 'eu',
       namespaceProfile: process.env.BLIZZARD_NAMESPACE_PROFILE ?? '',
+      namespaceStatic: process.env.BLIZZARD_NAMESPACE_STATIC ?? '',
       realmSlug: process.env.BLIZZARD_REALM_SLUG ?? '',
       guildSlug: process.env.BLIZZARD_GUILD_SLUG ?? ''
     },
@@ -36,7 +39,8 @@ export default defineNuxtConfig({
     experimental: { tasks: true },
     scheduledTasks: {
       '*/15 * * * *': ['sync:raidhelper'],
-      '0 */6 * * *': ['sync:blizzard']
+      '0 */6 * * *': ['sync:blizzard'],
+      '*/30 * * * *': ['sync:wcl']
     }
   }
 })

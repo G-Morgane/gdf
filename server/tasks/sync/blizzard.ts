@@ -1,3 +1,4 @@
+import { qualityFromBlizzard, statsFromBlizzard } from '#shared/utils/stats'
 import { eq } from 'drizzle-orm'
 
 export default defineTask({
@@ -14,7 +15,8 @@ export default defineTask({
         fetchCharacterEquipment(name).catch(() => null)
       ])
       const items = (equipment?.equipped_items ?? []).map(i => ({
-        slot: i.slot?.type ?? '', itemId: i.item?.id ?? 0, name: i.name ?? '', itemLevel: i.level?.value, quality: i.quality?.type
+        slot: i.slot?.type ?? '', itemId: i.item?.id ?? 0, name: i.name ?? '', itemLevel: i.level?.value, quality: qualityFromBlizzard(i.quality?.type),
+        stats: statsFromBlizzard(i)
       }))
       const [row] = await db.insert(schema.characters).values({
         name, realm: m.character.realm.slug, className: CLASS_BY_ID[m.character.playable_class.id] ?? null,

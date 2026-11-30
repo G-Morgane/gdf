@@ -14,6 +14,7 @@ const c = computed(() => data.value!.character)
 const TABS = [
   { id: 'apercu', label: 'Aperçu', icon: 'i-game-icons-visored-helm' },
   { id: 'butin', label: 'BiS et butin', icon: 'i-game-icons-chest' },
+  { id: 'donjons', label: 'Donjons', icon: 'i-game-icons-dungeon-gate' },
   { id: 'combats', label: 'Combats', icon: 'i-game-icons-crossed-swords' }
 ] as const
 const tab = computed({
@@ -266,6 +267,8 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         </div>
       </div>
     </div>
+
+    <DungeonPriorities v-if="tab === 'donjons'" :name="c.name" :character-id="c.id" :can-edit="data.canEdit" :spec-name="c.specName" @changed="refresh" />
 
     <!-- Combats : analyses detaillees -->
     <div v-show="tab === 'combats'" class="space-y-4">

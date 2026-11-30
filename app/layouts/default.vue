@@ -6,6 +6,7 @@ const links = [
   { label: 'Classes', to: '/classes', icon: 'i-game-icons-swords-emblem' },
   { label: 'Butin', to: '/loot', icon: 'i-game-icons-chest' },
   { label: 'Objets', to: '/items', icon: 'i-game-icons-swap-bag' },
+  { label: 'Donjons', to: '/donjons', icon: 'i-game-icons-dungeon-gate' },
   { label: 'Métiers', to: '/professions', icon: 'i-game-icons-anvil' },
   { label: 'Raids', to: '/raids', icon: 'i-game-icons-crossed-swords' },
   { label: 'Logs', to: '/logs', icon: 'i-game-icons-scroll-unfurled' },

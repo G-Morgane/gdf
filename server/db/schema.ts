@@ -177,6 +177,22 @@ export const bisEntries = pgTable('bis_entries', {
   createdAt: timestamp('created_at').notNull().defaultNow()
 }, t => [uniqueIndex('bis_character_item').on(t.characterId, t.itemId), index('bis_item').on(t.itemId)])
 
+/** Listes BiS de reference par specialisation, importees depuis les guides Wowhead. */
+export const specBis = pgTable('spec_bis', {
+  id: serial('id').primaryKey(),
+  specKey: text('spec_key').notNull(), // slug Wowhead "warlock/destruction"
+  slot: text('slot').notNull(), // ITEM_SLOTS
+  position: integer('position').notNull(), // ordre dans la table du guide, 0 = meilleur
+  rankLabel: text('rank_label').notNull(), // BiS, Great, Good, Optional...
+  itemId: integer('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+  sourceType: text('source_type').notNull(), // dungeon | raid | world | craft | quest | pvp | reputation | other
+  sourceName: text('source_name'), // boss ou origine
+  zoneId: integer('zone_id'),
+  zoneName: text('zone_name'),
+  note: text('note'),
+  syncedAt: timestamp('synced_at').notNull().defaultNow()
+}, t => [uniqueIndex('spec_bis_spec_slot_item').on(t.specKey, t.slot, t.itemId), index('spec_bis_spec').on(t.specKey)])
+
 /** Historique des attributions de butin. */
 export const lootAwards = pgTable('loot_awards', {
   id: serial('id').primaryKey(),

@@ -46,3 +46,11 @@ export const AWARD_KINDS: Record<string, string> = { bis: 'BiS', upgrade: 'Amél
 
 /** Message d'erreur lisible depuis une erreur $fetch. */
 export const errorMessage = (e: any) => e?.data?.statusMessage ?? e?.statusMessage ?? e?.message ?? 'Erreur inconnue'
+
+/** Origine d'un objet dans les listes BiS Wowhead. */
+export const SOURCE_TYPE_LABELS: Record<string, string> = {
+  dungeon: 'Donjon', raid: 'Raid', world: 'Monde', craft: 'Artisanat', quest: 'Quête', pvp: 'JcJ', reputation: 'Réputation', other: 'Autre'
+}
+
+export const ROLE_LABELS: Record<string, string> = { Tank: 'Tank', Healer: 'Soigneur', Melee: 'Mêlée', Ranged: 'Distance' }
+export const ROLE_ICONS: Record<string, string> = { Tank: 'i-game-icons-checked-shield', Healer: 'i-game-icons-healing', Melee: 'i-game-icons-broadsword', Ranged: 'i-game-icons-pocket-bow' }

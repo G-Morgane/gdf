@@ -1,0 +1,136 @@
+import { eq } from 'drizzle-orm'
+import type { EquipmentItem } from '../db/schema'
+import type { Role } from './wowheadBis'
+
+/** Ligne de liste BiS de spe, avec l'objet du catalogue. */
+export interface SpecBisRow {
+  slot: string
+  position: number
+  rankLabel: string
+  sourceType: string
+  sourceName: string | null
+  zoneId: number | null
+  zoneName: string | null
+  note: string | null
+  item: { id: number, name: string, quality: number | null, wowItemId: number | null }
+}
+
+export interface Upgrade extends Omit<SpecBisRow, 'note'> {
+  current: EquipmentItem | null // objet porte le plus faible de l'emplacement, null si case vide
+  value: number
+}
+
+export interface DungeonPriority {
+  zoneId: number
+  zoneName: string
+  score: number
+  slots: number // emplacements ameliores
+  bosses: string[]
+  upgrades: Upgrade[]
+}
+
+/** Cases du personnage pour un emplacement de liste. */
+const CASES: Record<string, string[]> = { FINGER: ['FINGER_1', 'FINGER_2'], TRINKET: ['TRINKET_1', 'TRINKET_2'], TWO_HAND: ['MAIN_HAND'] }
+const casesOf = (slot: string) => CASES[slot] ?? [slot]
+
+/** Poids du rang affiche par Wowhead (BiS, Great, Good, Optional...). */
+export function rankWeight(label: string) {
+  if (/bis/i.test(label)) return 3
+  if (/great/i.test(label)) return 2
+  if (/good/i.test(label)) return 1.5
+  return 1
+}
+
+const isWorn = (row: SpecBisRow, e: EquipmentItem) => (row.item.wowItemId != null && e.itemId === row.item.wowItemId) || e.name.toLowerCase() === row.item.name.toLowerCase()
+
+/**
+ * Objets de la liste de spe meilleurs que ce que le personnage porte.
+ * Par emplacement : on repere la place dans la liste des objets portes ; tout objet classe plus haut est une amelioration.
+ * Anneaux et bijoux : deux cases, le seuil est la place du second objet porte.
+ */
+export function upgradesFor(equipment: EquipmentItem[], rows: SpecBisRow[]): Upgrade[] {
+  const bySlot: Record<string, SpecBisRow[]> = {}
+  for (const r of rows) (bySlot[r.slot] ??= []).push(r)
+  for (const list of Object.values(bySlot)) list.sort((a, b) => a.position - b.position)
+
+  // Armes : on ne compare que la configuration jouee (deux mains, ou une main + main gauche)
+  const mainHand = equipment.find(e => e.slot === 'MAIN_HAND')
+  const wears2H = mainHand ? (bySlot.TWO_HAND ?? []).some(r => isWorn(r, mainHand)) || (!equipment.some(e => e.slot === 'OFF_HAND') && !(bySlot.MAIN_HAND ?? []).some(r => isWorn(r, mainHand))) : false
+  const skip = new Set<string>()
+  if (bySlot.TWO_HAND && bySlot.MAIN_HAND && mainHand) {
+    if (wears2H) { skip.add('MAIN_HAND'); skip.add('OFF_HAND') } else skip.add('TWO_HAND')
+  }
+
+  const out: Upgrade[] = []
+  for (const [slot, list] of Object.entries(bySlot)) {
+    if (skip.has(slot)) continue
+    const cases = casesOf(slot)
+    const worn = cases.map(c => equipment.find(e => e.slot === c) ?? null)
+    const wornPositions = list.filter(r => worn.some(w => w && isWorn(r, w))).map(r => r.position)
+    const threshold = wornPositions.length >= cases.length ? Math.max(...wornPositions) : Infinity
+    const empty = worn.some(w => w === null)
+    const current = empty ? null : [...worn].sort((a, b) => (a!.itemLevel ?? 0) - (b!.itemLevel ?? 0))[0]!
+    for (const r of list) {
+      if (r.position >= threshold || worn.some(w => w && isWorn(r, w))) continue
+      const { note: _note, ...row } = r
+      out.push({ ...row, current, value: rankWeight(r.rankLabel) + (empty ? 1 : 0) })
+    }
+  }
+  return out.sort((a, b) => b.value - a.value || a.position - b.position)
+}
+
+/**
+ * Donjons classes par interet : pour chaque emplacement on ne compte que la meilleure amelioration
+ * qu'offre le donjon (un seul objet par case suffit), puis on additionne.
+ */
+export function dungeonPriorities(upgrades: Upgrade[]): DungeonPriority[] {
+  const byZone = new Map<number, Upgrade[]>()
+  for (const u of upgrades) if (u.sourceType === 'dungeon' && u.zoneId != null) (byZone.get(u.zoneId) ?? byZone.set(u.zoneId, []).get(u.zoneId)!).push(u)
+  const out: DungeonPriority[] = []
+  for (const [zoneId, list] of byZone) {
+    const best: Record<string, number> = {}
+    for (const u of list) best[u.slot] = Math.max(best[u.slot] ?? 0, u.value)
+    out.push({
+      zoneId, zoneName: list[0]!.zoneName ?? `Zone ${zoneId}`, score: Object.values(best).reduce((s, v) => s + v, 0), slots: Object.keys(best).length,
+      bosses: [...new Set(list.map(u => u.sourceName).filter((b): b is string => !!b))], upgrades: list
+    })
+  }
+  return out.sort((a, b) => b.score - a.score || b.slots - a.slots)
+}
+
+/** Listes BiS de reference, par spe. */
+export async function loadSpecBis(specKey?: string): Promise<Record<string, SpecBisRow[]>> {
+  const db = useDb()
+  const rows = await db.select({
+    specKey: schema.specBis.specKey, slot: schema.specBis.slot, position: schema.specBis.position, rankLabel: schema.specBis.rankLabel,
+    sourceType: schema.specBis.sourceType, sourceName: schema.specBis.sourceName, zoneId: schema.specBis.zoneId, zoneName: schema.specBis.zoneName, note: schema.specBis.note,
+    item: { id: schema.items.id, name: schema.items.name, quality: schema.items.quality, wowItemId: schema.items.wowItemId }
+  }).from(schema.specBis).innerJoin(schema.items, eq(schema.items.id, schema.specBis.itemId))
+    .where(specKey ? eq(schema.specBis.specKey, specKey) : undefined)
+  const out: Record<string, SpecBisRow[]> = {}
+  for (const { specKey: k, ...r } of rows) (out[k] ??= []).push(r)
+  return out
+}
+
+export interface GroupMember { name: string, className: string | null, specName: string | null, role: Role, score: number, helper: boolean }
+
+/**
+ * Groupe de 5 pour un donjon : 1 tank, 1 soigneur, 3 DPS, en priorite ceux qui y gagnent le plus.
+ * Si aucun tank ou soigneur n'y gagne rien, on propose quelqu'un qui accompagne (helper).
+ */
+export function suggestGroup(beneficiaries: GroupMember[], pool: GroupMember[]): GroupMember[] {
+  const group: GroupMember[] = []
+  const pick = (role: (r: Role) => boolean, n: number) => {
+    const taken = new Set(group.map(m => m.name))
+    const fromNeed = beneficiaries.filter(m => role(m.role) && !taken.has(m.name)).slice(0, n)
+    group.push(...fromNeed)
+    if (fromNeed.length < n) {
+      const used = new Set(group.map(m => m.name))
+      group.push(...pool.filter(m => role(m.role) && !used.has(m.name)).slice(0, n - fromNeed.length).map(m => ({ ...m, score: 0, helper: true })))
+    }
+  }
+  pick(r => r === 'Tank', 1)
+  pick(r => r === 'Healer', 1)
+  pick(r => r === 'Melee' || r === 'Ranged', 3)
+  return group
+}

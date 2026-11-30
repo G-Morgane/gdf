@@ -51,6 +51,13 @@ Copier `addon/ForeverGuildExport` dans `World of Warcraft/_forever_/Interface/Ad
 - ouvrir la fenêtre de guilde et chaque fenêtre de métier pour déclencher les scans
 - `/fge` ouvre une fenêtre avec l'export JSON à coller sur la page Import de l'app
 - `/fge scan` force un scan
+- `/fge membres` nombre de membres de guilde connus ; `/fge inspect` coupe ou relance l'inspection
+
+Membres de guilde, sans rien à faire de leur côté une fois l'addon installé :
+
+- chaque addon diffuse à la guilde (canal d'addon, invisible) le stuff, les talents, les métiers et les recettes de son personnage : à la connexion, 30 s après un changement de stuff, et quand un autre addon le demande. Tout addon qui reçoit stocke ces données, donc un seul export contient toute la guilde
+- pour les membres sans addon, inspection automatique (une toutes les 2 s, hors combat) de ceux qui sont à portée : groupe, raid, cible, survol. Ça ne donne que le stuff et, selon le client, les talents
+- à l'import, un membre n'est mis à jour que si ses données sont plus récentes que le dernier état connu. La spé est déduite de l'arbre de talents le plus rempli si elle n'a pas été saisie à la main
 
 Alternative sans navigateur : `ADDON_UPLOAD_TOKEN=... node scripts/upload-addon.mjs <chemin SavedVariables> http://localhost:3000`.
 

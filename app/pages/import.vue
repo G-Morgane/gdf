@@ -1,14 +1,14 @@
 <script setup lang="ts">
 const text = ref('')
 const loading = ref(false)
-interface UploadResult { roster: number, characters: number, loot: { created: number, duplicates: number, unknownPlayers: string[] } }
+interface UploadResult { roster: number, characters: number, members: number, loot: { created: number, duplicates: number, unknownPlayers: string[] } }
 const result = ref<UploadResult | null>(null)
 const toast = useToast()
 async function upload() {
   loading.value = true
   try {
     result.value = await $fetch<UploadResult>('/api/addon/upload', { method: 'POST', body: JSON.parse(text.value) })
-    toast.add({ title: 'Import réussi', description: `${result.value!.roster} membres, ${result.value!.characters} personnages, ${result.value!.loot.created} butin(s) à valider` })
+    toast.add({ title: 'Import réussi', description: `${result.value!.roster} membres, ${result.value!.characters} personnages, ${result.value!.members} stuff(s) de membres, ${result.value!.loot.created} butin(s) à valider` })
     text.value = ''
   } catch (e: any) {
     toast.add({ title: 'Erreur', description: e?.data?.statusMessage ?? e.message, color: 'error' })

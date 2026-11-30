@@ -26,7 +26,8 @@ export const characters = pgTable('characters', {
   officerNote: text('officer_note'),
   ownerDiscordId: text('owner_discord_id').references(() => users.id),
   isMain: boolean('is_main').notNull().default(false),
-  specName: text('spec_name'), // specialisation jouee en raid (saisie a la main)
+  specName: text('spec_name'), // specialisation jouee en raid (saisie a la main, sinon deduite des talents)
+  talents: jsonb('talents').$type<TalentTree[]>(), // points par arbre, remontes par l'addon
   averageItemLevel: real('average_item_level'),
   equipment: jsonb('equipment').$type<EquipmentItem[]>().notNull().default([]),
   source: text('source').notNull().default('addon'), // addon | blizzard
@@ -210,6 +211,9 @@ export const lootAwards = pgTable('loot_awards', {
 }, t => [index('awards_character').on(t.characterId), index('awards_item').on(t.itemId)])
 
 // ----- types partages -----
+/** Points depenses dans un arbre de talents (nom localise du jeu). */
+export interface TalentTree { name: string, points: number }
+
 export interface EquipmentItem {
   slot: string
   itemId: number

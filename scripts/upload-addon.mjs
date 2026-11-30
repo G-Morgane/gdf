@@ -35,7 +35,7 @@ function luaToJson(src) {
 }
 
 const db = luaToJson(readFileSync(file, 'utf8'))
-const payload = { version: db.version ?? 1, roster: db.roster ?? [], characters: Object.values(db.characters ?? {}), loot: Object.values(db.loot ?? {}) }
+const payload = { version: db.version ?? 1, roster: db.roster ?? [], characters: Object.values(db.characters ?? {}), members: Object.values(db.members ?? {}), loot: Object.values(db.loot ?? {}) }
 const res = await fetch(`${base}/api/addon/upload`, {
   method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(payload)
 })

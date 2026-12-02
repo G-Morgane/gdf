@@ -4,6 +4,7 @@
 -- /fge butin    nombre d'objets de raid notes ; /fge purge les efface (apres upload)
 -- /fge membres nombre de membres de guilde connus (recus d'un autre addon ou inspectes)
 -- /fge inspect  active ou coupe l'inspection automatique des membres de guilde a portee
+-- /fge reinspect reinspecte tout de suite les membres a portee (sans attendre le delai de 30 min)
 -- Rien a faire pour les membres : l'addon partage leurs donnees tout seul (voir « membres de guilde »).
 -- Compatible API moderne (C_TradeSkillUI) avec repli sur l'API Classic (GetTradeSkillInfo).
 local ADDON, ns = ...
@@ -499,10 +500,19 @@ end
 -- Inspection
 local pending -- { unit, guid, startedAt, retried }
 
+-- Joueurs inspectables : cible, survol, focus, groupe ou raid, et tous ceux qui ont une barre de nom
+-- affichee (nameplateN : il faut afficher les noms des joueurs amicaux, Maj+V par defaut).
 local function candidateUnits()
   local units = { 'target', 'mouseover', 'focus' }
   if IsInRaid() then for i = 1, 40 do units[#units + 1] = 'raid' .. i end
   else for i = 1, 4 do units[#units + 1] = 'party' .. i end end
+  if C_NamePlate and C_NamePlate.GetNamePlates then
+    for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+      if plate.namePlateUnitToken then units[#units + 1] = plate.namePlateUnitToken end
+    end
+  else
+    for i = 1, 40 do units[#units + 1] = 'nameplate' .. i end
+  end
   return units
 end
 
@@ -680,6 +690,10 @@ SlashCmdList.FOREVERGUILDEXPORT = function(msg)
   elseif msg == 'inspect' then
     ForeverGuildExportDB.inspectEnabled = not ForeverGuildExportDB.inspectEnabled
     print('|cff33ff99FGE|r inspection des membres ' .. (ForeverGuildExportDB.inspectEnabled and 'activee' or 'desactivee'))
+  elseif msg == 'reinspect' then
+    -- Oublie les delais : tous les membres a portee seront reinspectes des maintenant
+    for _, m in pairs(ForeverGuildExportDB.members) do if not m.hasAddon then m.exportedAt = 0 end end
+    print('|cff33ff99FGE|r les membres a portee vont etre reinspectes (un toutes les ' .. INSPECT_INTERVAL .. ' s)')
   elseif msg == 'purge' then
     ForeverGuildExportDB.loot = {}
     print('|cff33ff99FGE|r butin note efface')

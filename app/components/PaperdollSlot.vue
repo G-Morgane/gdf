@@ -22,6 +22,8 @@ const props = defineProps<{
   item?: EquipmentItem
   slotLabel: string
   icon: string
+  /** Image de l'objet (icone Wowhead) ; sinon l'icone generique de la case */
+  image?: string
   color?: string
   tooltipSide: 'left' | 'right' | 'top'
   compare?: BisCompare[]
@@ -30,7 +32,10 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ click: [] }>()
 
-const hasTooltip = computed(() => !!props.item || !!props.compare?.length)
+const imageFailed = ref(false)
+watch(() => props.image, () => { imageFailed.value = false })
+
+const hasTooltip =computed(() => !!props.item || !!props.compare?.length)
 const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité ${b.rank}`
 </script>
 
@@ -41,7 +46,8 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
       :class="[item ? 'slot-filled' : 'slot-empty', bisState === 'pending' && 'slot-bis-pending']"
       :style="item ? { '--q': color } : undefined"
     >
-      <UIcon :name="icon" class="size-7" :style="{ color: item ? color : undefined }" :class="!item && 'text-neutral-700'" />
+      <img v-if="item && image && !imageFailed" :src="image" alt="" class="slot-image" loading="lazy" draggable="false" @error="imageFailed = true">
+      <UIcon v-else :name="icon" class="size-7" :style="{ color: item ? color : undefined }" :class="!item && 'text-neutral-700'" />
       <span v-if="item?.itemLevel" class="absolute bottom-0 right-0.5 text-[10px] font-bold tabular-nums text-white drop-shadow-[0_1px_1px_#000]">{{ item.itemLevel }}</span>
       <span v-if="bisState === 'pending'" class="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full border border-gold-500 bg-black text-[9px] text-gold-300" title="BiS à obtenir">★</span>
       <span v-else-if="bisState === 'done'" class="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full border border-green-600 bg-black text-[9px] text-green-400" title="BiS porté">✓</span>
@@ -79,6 +85,15 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
 .slot-filled {
   border: 2px solid var(--q);
   box-shadow: inset 0 0 8px rgb(0 0 0 / 0.9), 0 0 6px color-mix(in srgb, var(--q) 45%, transparent);
+}
+.slot-image {
+  width: 100%;
+  height: 100%;
+  border-radius: 2px;
+  object-fit: cover;
+  user-select: none;
+  /* Rendu « gouache » : filtre SVG defini dans Paperdoll.vue, puis teintes mates et un peu plus chaudes */
+  filter: url(#gouache) saturate(1.15) contrast(0.92) brightness(1.04) sepia(0.08);
 }
 .slot-empty {
   border: 2px solid #3a332a;

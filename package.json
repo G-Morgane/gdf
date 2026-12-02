@@ -29,6 +29,9 @@
     "zod": "^4"
   },
   "devDependencies": {
+    "@iconify-json/game-icons": "^1.2.4",
+    "@iconify-json/lucide": "^1.2.163",
+    "@iconify-json/simple-icons": "^1.2.105",
     "@types/node": "^26.6.2",
     "drizzle-kit": "^0.31",
     "typescript": "^5.8",

@@ -1,97 +1,169 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* Theme sobre facon outil de raid (Warcraft Logs, Raider.io) : fond anthracite uni, une seule police,
-   un seul accent discret ; les couleurs de classe sont les seules couleurs fortes. */
+/* Theme « taverne », aligne sur l'accueil (HomeHero) : bois sombre, lueur du feu, laiton et parchemin.
+   Les neutres sont rechauffes (bruns et cremes) : toutes les classes neutral-* de l'app suivent.
+   Les couleurs de classe et de qualite d'objet restent les seules couleurs vives. */
 @theme static {
-  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-  /* Ancienne police de titre : alignee sur le texte courant */
-  --font-display: var(--font-sans);
+  --font-sans: 'Alegreya Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Alegreya', Georgia, serif;
 
-  /* Accent (nom « gold » garde pour les classes existantes) : orange des objets legendaires, desature */
-  --color-gold-50: #fff7ed;
-  --color-gold-100: #ffedd5;
-  --color-gold-200: #fed7aa;
-  --color-gold-300: #f8b77a;
-  --color-gold-400: #f09a4f;
-  --color-gold-500: #e08236;
-  --color-gold-600: #c06a24;
-  --color-gold-700: #94511c;
-  --color-gold-800: #6b3b17;
-  --color-gold-900: #4a2a12;
-  --color-gold-950: #29170a;
+  /* Accent (nom « gold » garde pour les classes existantes) : laiton chaud des clous et des fourchettes */
+  --color-gold-50: #fdf6e9;
+  --color-gold-100: #f9e8c7;
+  --color-gold-200: #f3d6a2;
+  --color-gold-300: #efc27e;
+  --color-gold-400: #e0a35c;
+  --color-gold-500: #c98a42;
+  --color-gold-600: #a96f30;
+  --color-gold-700: #855424;
+  --color-gold-800: #5f3c1b;
+  --color-gold-900: #3f2813;
+  --color-gold-950: #24160a;
+
+  /* Neutres : du parchemin (clair) au bois brule (sombre) */
+  --color-neutral-50: #faf5ec;
+  --color-neutral-100: #f1e6d2;
+  --color-neutral-200: #e3d3b8;
+  --color-neutral-300: #cdb999;
+  --color-neutral-400: #ad9677;
+  --color-neutral-500: #8a7459;
+  --color-neutral-600: #6b5743;
+  --color-neutral-700: #4f3f30;
+  --color-neutral-800: #372a1f;
+  --color-neutral-900: #241a12;
+  --color-neutral-950: #160f0a;
+
+  /* Bois et parchemin, pour les composants maison */
+  --color-wood-950: #120b07;
+  --color-wood-900: #1c120b;
+  --color-wood-800: #28190f;
+  --color-wood-700: #3a2516;
+  --color-wood-600: #5a3a22;
+  --color-wood-500: #7a4f2e;
+  --color-parchment: #f1dfba;
+  --color-parchment-dark: #e2c894;
+  --color-ink: #3a2212;
 }
 
 .dark {
-  --ui-bg: #111215;
-  --ui-bg-muted: #16171b;
-  --ui-bg-elevated: #1b1c21;
-  --ui-bg-accented: #24262c;
-  --ui-border: #26282e;
-  --ui-border-muted: #2e3037;
-  --ui-border-accented: #3a3d45;
-  --ui-text: #d5d7dc;
-  --ui-text-toned: #c2c5cc;
-  --ui-text-highlighted: #f3f4f6;
-  --ui-text-muted: #8b8f99;
-  --ui-text-dimmed: #646873;
+  --ui-bg: #150d08;
+  --ui-bg-muted: #1c120b;
+  --ui-bg-elevated: #26180f;
+  --ui-bg-accented: #352217;
+  --ui-border: #3d2a1c;
+  --ui-border-muted: #4a3322;
+  --ui-border-accented: #5e4129;
+  --ui-text: #e6d7bd;
+  --ui-text-toned: #d8c6a6;
+  --ui-text-highlighted: #f6ead3;
+  --ui-text-muted: #ad9677;
+  --ui-text-dimmed: #85705a;
   --ui-primary: var(--color-gold-400);
   --ui-radius: 0.375rem;
 }
 
+/* Polices declarees en clair (et pas seulement via les variables) pour que @nuxt/fonts les charge */
 body {
-  background: var(--ui-bg);
-  font-feature-settings: 'tnum';
+  font-family: 'Alegreya Sans', ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: 'tnum', 'lnum';
+  color: var(--ui-text);
+  /* La salle de la taverne dans la penombre, fixe derriere le contenu */
+  background:
+    radial-gradient(ellipse 70% 55% at 18% 85%, rgb(255 130 50 / 0.07), transparent 70%),
+    linear-gradient(rgb(18 11 6 / 0.55), rgb(18 11 6 / 0.82)),
+    url('/accueil/taverne/fond.webp') center / cover fixed,
+    var(--ui-bg);
+}
+.font-display, h1, h2, h3 {
+  font-family: 'Alegreya', Georgia, serif;
 }
 
 h1 {
-  color: var(--ui-text-highlighted);
-  font-size: 1.5rem;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  color: var(--color-parchment);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  text-shadow: 0 2px 6px rgb(0 0 0 / 0.6);
 }
 
-/* Panneaux (UCard) : a plat, filet fin */
+/* ---- Panneaux (UCard) : planche de bois sombre clouee aux quatre coins ---- */
 .wow-panel {
-  background: var(--ui-bg-elevated);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius);
+  --nail: radial-gradient(circle at 40% 35%, #f0cf8e 0 1px, #b5813d 1.6px, #6b4519 3px, transparent 3.6px);
+  position: relative;
+  background:
+    var(--nail) 7px 7px / 8px 8px no-repeat,
+    var(--nail) calc(100% - 7px) 7px / 8px 8px no-repeat,
+    var(--nail) 7px calc(100% - 7px) / 8px 8px no-repeat,
+    var(--nail) calc(100% - 7px) calc(100% - 7px) / 8px 8px no-repeat,
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.012) 0 2px, transparent 2px 7px, rgb(0 0 0 / 0.03) 7px 9px, transparent 9px 16px),
+    linear-gradient(180deg, #2b1b11, #20140c);
+  border: 1px solid var(--color-wood-600);
+  border-radius: 0.5rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 210 150 / 0.08),
+    inset 0 0 0 1px rgb(0 0 0 / 0.45),
+    inset 0 0 28px rgb(0 0 0 / 0.35),
+    0 8px 20px rgb(0 0 0 / 0.45);
 }
 .wow-panel-header {
-  color: var(--ui-text-highlighted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  border-bottom: 1px solid var(--ui-border);
+  font-family: 'Alegreya', Georgia, serif;
+  color: var(--color-parchment);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, var(--color-gold-700) 15%, var(--color-gold-600) 50%, var(--color-gold-700) 85%, transparent) 1;
 }
 
-/* Bouton principal : plein, sans relief */
+/* ---- Bouton principal : plaque de laiton ---- */
 .wow-btn {
-  color: #1a1205;
-  background: var(--color-gold-400);
+  color: #2a1606;
+  font-weight: 700;
+  background: linear-gradient(180deg, #ecbf78, #c98a42);
+  border: 1px solid #8a5a2b;
+  box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.55), 0 2px 5px rgb(0 0 0 / 0.4);
+  text-shadow: 0 1px 0 rgb(255 230 180 / 0.4);
 }
 .wow-btn:hover {
-  background: var(--color-gold-300);
+  background: linear-gradient(180deg, #f3cd8c, #d6984f);
 }
 
-/* Onglets (fiche personnage) : soulignement simple */
+/* ---- Onglets (fiche personnage) : titres serif, souligne laiton ---- */
 .wow-tab {
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: 1rem;
   color: var(--ui-text-muted);
   border-bottom: 2px solid transparent;
 }
 .wow-tab:hover {
-  color: var(--ui-text-highlighted);
+  color: var(--color-parchment);
 }
 .wow-tab-active {
-  color: var(--ui-text-highlighted);
+  color: var(--color-parchment);
   border-bottom-color: var(--color-gold-400);
+  text-shadow: 0 0 12px rgb(224 163 92 / 0.45);
 }
 
-/* En-tetes de tableaux */
+/* ---- Tableaux ---- */
 table thead {
-  color: var(--ui-text-dimmed);
-  font-size: 0.6875rem;
+  font-family: 'Alegreya', Georgia, serif;
+  color: var(--color-gold-300);
+  font-size: 0.75rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+}
+table tbody tr {
+  transition: background-color 0.15s;
+}
+table tbody tr:hover {
+  background: rgb(224 163 92 / 0.05);
+}
+
+/* Barre de defilement assortie */
+* {
+  scrollbar-color: var(--color-wood-600) transparent;
 }
 
 /* Zone de contenu : conteneur (pour les bannieres pleine largeur, cf. HomeHero) ; --gutter = son padding horizontal */

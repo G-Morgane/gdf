@@ -1,6 +1,7 @@
 export default defineAppConfig({
   ui: {
-    colors: { primary: 'gold', neutral: 'zinc' },
+    // neutral : palette Tailwind « neutral », rechauffee dans main.css (bruns et cremes de la taverne)
+    colors: { primary: 'gold', neutral: 'neutral' },
     card: {
       slots: {
         root: 'wow-panel',

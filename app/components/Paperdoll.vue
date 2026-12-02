@@ -115,10 +115,10 @@ const accent = computed(() => classColor(props.className))
         <img :src="figure" alt="" aria-hidden="true" class="character-figure" draggable="false">
         <div class="character-info relative">
         <p class="mt-3 text-lg font-semibold" :style="{ color: accent }">{{ name }}</p>
-        <p class="text-xs text-neutral-400">Niveau {{ level ?? '?' }} {{ race ? RACES[race] ?? race : '' }} {{ className ? classLabel(className) : '' }}</p>
+        <p class="text-xs text-neutral-300">Niveau {{ level ?? '?' }} {{ race ? RACES[race] ?? race : '' }} {{ className ? classLabel(className) : '' }}</p>
         <div v-if="averageItemLevel" class="mt-4">
           <p class="text-3xl font-bold tabular-nums text-amber-300">{{ Math.round(averageItemLevel) }}</p>
-          <p class="text-[11px] uppercase tracking-wider text-neutral-500">Niveau d'objet moyen</p>
+          <p class="ilvl-label text-[11px] uppercase tracking-wider text-neutral-400">Niveau d'objet moyen</p>
         </div>
         <p v-if="!equipment.length" class="mt-4 text-sm text-neutral-500">Pas d'équipement importé.</p>
         <slot />
@@ -155,12 +155,42 @@ const accent = computed(() => classColor(props.className))
   user-select: none;
   pointer-events: none;
 }
-/* Infos lisibles par-dessus le personnage : fondu sombre en bas */
+/* Infos lisibles par-dessus le personnage : une ombre ovale qui se perd dans le decor (sans bords nets),
+   et un contour sombre sur le texte plutot qu'un bandeau */
 .character-info {
   width: 100%;
   padding-top: 1.75rem;
-  background: linear-gradient(to top, rgb(14 12 10 / 0.88) 40%, transparent);
-  border-radius: 0 0 0.375rem 0.375rem;
+  isolation: isolate;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.95), 0 0 8px rgb(0 0 0 / 0.85), 0 0 18px rgb(0 0 0 / 0.6);
+}
+.character-info::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: -1.5rem;
+  width: min(30rem, 130%);
+  height: calc(100% + 2.5rem);
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse 50% 55% at 50% 72%, rgb(14 12 10 / 0.82), rgb(14 12 10 / 0.5) 55%, transparent 100%);
+  pointer-events: none;
+}
+/* Libelle du niveau d'objet encadre de deux filets dores */
+.ilvl-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.ilvl-label::before,
+.ilvl-label::after {
+  content: '';
+  width: 1.5rem;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--color-gold-500, #c9a04a));
+}
+.ilvl-label::after {
+  transform: scaleX(-1);
 }
 .character-bg {
   background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.04), transparent 70%);

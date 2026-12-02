@@ -14,7 +14,9 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:seed": "bun --env-file=.env run scripts/seed.ts",
-    "addon:upload": "node scripts/upload-addon.mjs"
+    "addon:upload": "node scripts/upload-addon.mjs",
+    "addon:sync": "bun scripts/addon-sync.ts",
+    "addon:sync:install": "sh scripts/install-addon-sync.sh"
   },
   "dependencies": {
     "@nuxt/ui": "^4",

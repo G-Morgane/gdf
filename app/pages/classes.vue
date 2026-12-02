@@ -36,7 +36,7 @@ const pct = (a: number, b: number) => b ? Math.round(100 * a / b) : 0
         </div>
         <table class="w-full text-sm">
           <tbody>
-            <tr v-for="p in g.list" :key="p.id" class="border-t border-[#3d2f1c]">
+            <tr v-for="p in g.list" :key="p.id" class="border-t border-default">
               <td class="py-1.5"><NuxtLink :to="`/roster/${p.name}?tab=butin`" class="font-medium hover:underline">{{ p.name }}</NuxtLink><span v-if="!p.isMain" class="ml-1 text-xs text-neutral-500">reroll</span></td>
               <td class="text-neutral-400">{{ p.specName ?? 'spé ?' }}</td>
               <td class="w-24"><UProgress v-if="p.bisTotal" :model-value="pct(p.bisObtained, p.bisTotal)" size="xs" /><span v-else class="text-xs text-neutral-600">pas de BiS</span></td>

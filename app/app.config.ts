@@ -1,6 +1,6 @@
 export default defineAppConfig({
   ui: {
-    colors: { primary: 'gold', neutral: 'stone' },
+    colors: { primary: 'gold', neutral: 'zinc' },
     card: {
       slots: {
         root: 'wow-panel',

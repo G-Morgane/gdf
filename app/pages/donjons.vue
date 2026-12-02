@@ -45,7 +45,8 @@ async function sync() {
           <p class="mb-1 text-[11px] uppercase tracking-wider text-neutral-500">Groupe proposé</p>
           <ul class="mb-3 grid gap-1 text-sm sm:grid-cols-2">
             <li v-for="m in d.group" :key="m.name" class="flex items-center gap-2">
-              <UIcon :name="ROLE_ICONS[m.role] ?? 'i-lucide-user'" class="size-4 text-neutral-400" :title="ROLE_LABELS[m.role]" />
+              <RoleIcon v-if="m.role in ROLE_LABELS" :role="m.role" :size="20" />
+              <UIcon v-else name="i-lucide-user" class="size-4 text-neutral-400" />
               <NuxtLink :to="`/roster/${m.name}?tab=donjons`" class="font-medium hover:underline" :style="{ color: classColor(m.className) }">{{ m.name }}</NuxtLink>
               <span v-if="m.helper" class="text-xs text-neutral-500">accompagne</span>
               <span v-else class="text-xs tabular-nums text-neutral-400">intérêt {{ m.score }}</span>

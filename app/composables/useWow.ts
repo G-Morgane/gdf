@@ -53,4 +53,3 @@ export const SOURCE_TYPE_LABELS: Record<string, string> = {
 }
 
 export const ROLE_LABELS: Record<string, string> = { Tank: 'Tank', Healer: 'Soigneur', Melee: 'Mêlée', Ranged: 'Distance' }
-export const ROLE_ICONS: Record<string, string> = { Tank: 'i-game-icons-checked-shield', Healer: 'i-game-icons-healing', Melee: 'i-game-icons-broadsword', Ranged: 'i-game-icons-pocket-bow' }

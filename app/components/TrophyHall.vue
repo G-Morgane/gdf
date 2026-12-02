@@ -47,61 +47,44 @@ const groups = computed(() => [
 
 <style scoped>
 .group-title {
-  font-family: var(--font-display);
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #c79c3e;
+  color: var(--ui-text-dimmed);
 }
 .group-title-funny {
-  color: #7d9fd0;
+  color: var(--ui-text-dimmed);
 }
 .trophy {
   display: flex;
   align-items: center;
   gap: 0.6rem;
   padding: 0.45rem 0.6rem;
-  border: 1px solid #4a3920;
-  border-radius: 4px;
-  background: linear-gradient(90deg, rgb(255 209 0 / 0.07), transparent 60%), rgb(0 0 0 / 0.3);
-  transition: border-color 0.15s, transform 0.15s;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: var(--ui-bg-muted);
+  transition: border-color 0.15s;
 }
 .trophy:hover {
-  transform: translateY(-1px);
-  border-color: #c79c3e;
+  border-color: var(--ui-border-accented);
 }
 .medallion {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   border-radius: 9999px;
-  color: #ffe58a;
-  background: radial-gradient(circle at 35% 30%, #8f6a12, #3a2a0c 70%);
-  border: 2px solid #c79c3e;
-  box-shadow: 0 0 0 1px #000, 0 0 10px rgb(255 190 40 / 0.3), inset 0 2px 3px rgb(255 240 180 / 0.35);
+  color: var(--color-gold-400);
+  background: var(--ui-bg-accented);
 }
 .title-text {
-  font-family: var(--font-display);
-  color: #ffd100;
-  text-shadow: 0 1px 0 #000;
-}
-.trophy-funny {
-  border-color: #2e3a52;
-  background: linear-gradient(90deg, rgb(120 160 255 / 0.07), transparent 60%), rgb(0 0 0 / 0.3);
-}
-.trophy-funny:hover {
-  border-color: #7d8fb0;
+  font-weight: 600;
+  color: var(--ui-text-highlighted);
 }
 .trophy-funny .medallion {
-  color: #cfe8ff;
-  background: radial-gradient(circle at 35% 30%, #4a5a7a, #141b2a 70%);
-  border-color: #7d8fb0;
-  box-shadow: 0 0 0 1px #000, 0 0 10px rgb(120 160 255 / 0.25), inset 0 2px 3px rgb(220 235 255 / 0.3);
-}
-.trophy-funny .title-text {
-  color: #9fc3ff;
+  color: #8fb3ff;
 }
 </style>

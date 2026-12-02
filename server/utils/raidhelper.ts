@@ -47,12 +47,19 @@ function headers() {
   return { Authorization: raidHelper.apiKey }
 }
 
-/** Liste (donnees generales) des evenements du serveur. */
+/**
+ * Liste (donnees generales) des evenements du serveur, a partir de RAIDHELPER_SINCE.
+ * Le serveur Discord garde tout son historique (raids d'autres versions du jeu depuis 2019) : sans ce filtre,
+ * chaque synchro detaillerait des centaines d'evenements sans rapport avec Forever.
+ */
 export async function fetchServerEvents(): Promise<Array<{ id: string }>> {
   const { raidHelper } = useRuntimeConfig()
   const res = await $fetch<Record<string, unknown>>(`${BASE}/servers/${raidHelper.serverId}/events`, { headers: headers() })
   const list = (res.postedEvents ?? res.events ?? []) as Array<Record<string, unknown>>
-  return list.map(e => ({ id: String(e.id) }))
+  const since = Date.parse(raidHelper.since)
+  return list
+    .filter(e => !Number.isFinite(since) || Number(e.startTime) * 1000 >= since)
+    .map(e => ({ id: String(e.id) }))
 }
 
 /** Detail complet d'un evenement, sign-ups inclus. */
@@ -85,6 +92,12 @@ export function normalizeClass(name?: string): string | null {
 }
 
 /** Deduit le role depuis la spe (Raid-Helper met souvent le role dans className quand la spe est vide). */
+/** Role choisi a l'inscription Raid-Helper (« Tanks », « Healers », « Melee », « Ranged »). */
+export function roleFromRaidHelper(roleName?: string | null): string | null {
+  const map: Record<string, string> = { tanks: 'Tank', tank: 'Tank', healers: 'Healer', healer: 'Healer', melee: 'Melee', ranged: 'Ranged' }
+  return roleName ? map[roleName.toLowerCase()] ?? null : null
+}
+
 export function inferRole(className?: string, specName?: string): string {
   const s = `${className ?? ''} ${specName ?? ''}`.toLowerCase()
   if (/tank|protection|guardian|bear/.test(s)) return 'Tank'

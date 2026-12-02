@@ -1,4 +1,4 @@
-import { eq, inArray } from 'drizzle-orm'
+import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 const bodySchema = z.object({
@@ -6,7 +6,7 @@ const bodySchema = z.object({
   save: z.boolean().default(false)
 })
 
-/** Propose une composition a partir des inscrits Raid-Helper. */
+/** Propose une composition a partir des inscrits Raid-Helper (reserve et incertains exclus). */
 export default defineEventHandler(async (event) => {
   const user = await requireUser(event)
   const id = getRouterParam(event, 'id')!
@@ -14,20 +14,12 @@ export default defineEventHandler(async (event) => {
   const { public: pub } = useRuntimeConfig()
   const db = useDb()
 
-  const signups = await db.select().from(schema.raidSignups)
-    .where(eq(schema.raidSignups.eventId, id))
-  const present = signups.filter(s => !s.status || ['primary', 'bench', 'late', 'tentative'].includes(s.status))
-  const candidates = present
-    .filter(s => s.className)
-    .map(s => ({
-      name: s.name,
-      className: normalizeClass(s.className!) ?? 'UNKNOWN',
-      specName: s.specName ?? undefined,
-      role: s.role ?? inferRole(s.className!, s.specName ?? undefined)
-    }))
-    .filter(c => !['ABSENCE', 'BENCH', 'LATE', 'TENTATIVE'].includes(c.className))
+  // Memes regles que la feuille de raid (server/utils/raidSheet.ts) : presents, classe completee par le perso relie
+  const signups = await loadSignups(id)
+  const candidates = raidCandidates(signups)
 
-  const result = optimizeComposition(candidates, { raidSize: body.raidSize ?? pub.raidSize })
+  const raid = await db.query.raidEvents.findFirst({ where: eq(schema.raidEvents.id, id), columns: { raidSize: true } })
+  const result = optimizeComposition(candidates, { raidSize: body.raidSize ?? raid?.raidSize ?? pub.raidSize })
 
   if (body.save) {
     if (!user.isOfficer) throw createError({ statusCode: 403, statusMessage: 'Reserve aux officiers' })
@@ -35,5 +27,6 @@ export default defineEventHandler(async (event) => {
       eventId: id, groups: result.groups, bench: result.bench, score: result.score, createdBy: user.id
     })
   }
-  return result
+  // Groupes enrichis (avatar du perso relie) pour l'apercu dans la feuille de raid
+  return { ...result, groups: sheetGroups(result.groups, signups) }
 })

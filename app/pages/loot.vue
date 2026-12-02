@@ -59,7 +59,7 @@ async function cancel(id: number) {
       <p class="mb-2 text-xs text-neutral-500">Objets épiques distribués en raid, lus par l'addon. Valide pour les enregistrer comme attributions (BiS coché, objet équipé), ou rejette une erreur.</p>
       <table class="w-full text-sm">
         <tbody>
-          <tr v-for="a in pending" :key="a.id" class="border-t border-[#3d2f1c] first:border-t-0">
+          <tr v-for="a in pending" :key="a.id" class="border-t border-default first:border-t-0">
             <td class="py-1.5 whitespace-nowrap text-neutral-400">{{ formatDate(a.awardedAt) }}<span class="block text-xs">{{ a.eventTitle ?? a.zone }}</span></td>
             <td><ItemName :id="a.itemId" :name="a.itemName" :quality="a.quality" :item-level="a.itemLevel" /></td>
             <td><NuxtLink :to="`/roster/${a.characterName}?tab=butin`" class="hover:underline">{{ a.characterName }}</NuxtLink> <ClassBadge :class-name="a.className" label="" /></td>
@@ -80,7 +80,7 @@ async function cancel(id: number) {
       <template #header><span>Quel objet est tombé ?</span></template>
       <div class="space-y-4">
         <ItemPicker size="xl" placeholder="Tape le nom de l'objet" @select="i => { itemId = i.id; creating = null }" @create="n => { creating = n; itemId = null }" />
-        <div v-if="creating !== null" class="rounded border border-[#3d2f1c] p-3">
+        <div v-if="creating !== null" class="rounded border border-default p-3">
           <p class="mb-3 text-sm text-neutral-400">Objet absent du catalogue, ajoute-le :</p>
           <NewItemForm :name="creating" @created="i => { itemId = i.id; creating = null }" @cancel="creating = null" />
         </div>
@@ -93,7 +93,7 @@ async function cancel(id: number) {
       <table v-if="journal.length" class="w-full text-sm">
         <thead class="text-left"><tr><th class="py-1">Date</th><th>Objet</th><th>Joueur</th><th>Type</th><th class="text-right">Score</th><th>Par</th><th /></tr></thead>
         <tbody>
-          <tr v-for="a in journal" :key="a.id" class="border-t border-[#3d2f1c]">
+          <tr v-for="a in journal" :key="a.id" class="border-t border-default">
             <td class="py-1.5 whitespace-nowrap text-neutral-400">{{ formatDate(a.awardedAt) }}<span v-if="a.eventTitle" class="block text-xs">{{ a.eventTitle }}</span></td>
             <td><ItemName :id="a.itemId" :name="a.itemName" :quality="a.quality" :item-level="a.itemLevel" /></td>
             <td><NuxtLink :to="`/roster/${a.characterName}?tab=butin`" class="hover:underline">{{ a.characterName }}</NuxtLink> <ClassBadge :class-name="a.className" label="" /></td>

@@ -12,7 +12,9 @@ export default defineNuxtConfig({
     discordOfficerRoleId: process.env.DISCORD_OFFICER_ROLE_ID ?? '',
     raidHelper: {
       apiKey: process.env.RAIDHELPER_API_KEY ?? '',
-      serverId: process.env.RAIDHELPER_SERVER_ID ?? ''
+      serverId: process.env.RAIDHELPER_SERVER_ID ?? '',
+      // Evenements importes a partir de cette date (sortie de WoW Forever) ; le serveur Discord a un long historique
+      since: process.env.RAIDHELPER_SINCE ?? '2026-11-01'
     },
     blizzard: {
       clientId: process.env.BLIZZARD_CLIENT_ID ?? '',

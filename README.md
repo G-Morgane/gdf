@@ -59,6 +59,8 @@ Membres de guilde, sans rien à faire de leur côté une fois l'addon installé 
 - pour les membres sans addon, inspection automatique (une toutes les 2 s, hors combat) de ceux qui sont à portée : groupe, raid, cible, survol. Ça ne donne que le stuff et, selon le client, les talents
 - à l'import, un membre n'est mis à jour que si ses données sont plus récentes que le dernier état connu. La spé est déduite de l'arbre de talents le plus rempli si elle n'a pas été saisie à la main
 
+Uploader automatique (Mac de la personne qui joue avec l'addon) : `bun run addon:sync:install` installe une tâche de fond macOS (launchd) qui surveille `WTF/Account/*/SavedVariables/ForeverGuildExport.lua` et l'importe directement dans la base du `.env` (Supabase) à chaque `/reload` ou déconnexion, avec un nouvel essai toutes les 10 min en cas d'échec. Journal : `~/Library/Logs/gdf-addon-sync.log`. Désinstaller : `sh scripts/install-addon-sync.sh --uninstall`. Dossier du jeu différent : variable `WOW_DIR`.
+
 Alternative sans navigateur : `ADDON_UPLOAD_TOKEN=... node scripts/upload-addon.mjs <chemin SavedVariables> http://localhost:3000`.
 
 ## Structure

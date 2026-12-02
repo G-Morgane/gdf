@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { averageItemLevel } from '../../utils/loot'
+import { isAvatarId } from '../../../shared/utils/avatars'
 
 const Gear = z.object({
   slot: z.string(),
@@ -13,11 +14,13 @@ const Body = z.object({
   className: z.string().nullish(),
   specName: z.string().trim().nullish(),
   isMain: z.boolean().optional(),
+  /** Portrait choisi (shared/utils/avatars), ou null pour revenir a celui attribue selon la classe */
+  avatar: z.string().refine(isAvatarId, 'Avatar inconnu').nullish(),
   /** Case a modifier : objet, ou null pour la vider */
   gear: z.object({ slot: z.string(), item: Gear.omit({ slot: true }).nullable() }).optional()
 })
 
-/** Edition de la fiche : classe, spe, main/reroll, et stuff case par case. */
+/** Edition de la fiche : classe, spe, main/reroll, avatar, et stuff case par case. */
 export default defineEventHandler(async (event) => {
   const name = getRouterParam(event, 'name')!
   const db = useDb()

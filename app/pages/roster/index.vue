@@ -34,7 +34,9 @@ const columns = [
     </div>
     <UTable :data="rows" :columns="columns">
       <template #name-cell="{ row }">
-        <NuxtLink :to="`/roster/${row.original.name}`" class="font-medium hover:underline">{{ row.original.name }}</NuxtLink>
+        <NuxtLink :to="`/roster/${row.original.name}`" class="flex items-center gap-2.5 font-medium hover:underline">
+          <CharacterAvatar :character="row.original" :size="28" />{{ row.original.name }}
+        </NuxtLink>
       </template>
       <template #className-cell="{ row }"><ClassBadge :class-name="row.original.className" /><span class="text-xs text-neutral-500 ml-1">{{ row.original.note }}</span></template>
       <template #specName-cell="{ row }">{{ row.original.specName ?? '' }}<span v-if="!row.original.isMain" class="ml-1 text-xs text-neutral-500">reroll</span></template>

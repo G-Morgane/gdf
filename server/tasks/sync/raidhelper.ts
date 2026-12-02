@@ -25,20 +25,21 @@ export default defineTask({
         await db.delete(schema.raidSignups).where(eq(schema.raidSignups.eventId, ev.id))
       }
       for (const s of ev.signUps) {
+        // Raid-Helper met status « primary » pour tout le monde : le vrai statut (absence, reserve, incertain,
+        // retard) est dans le champ classe. Le role choisi (roleName) reste renseigne meme en reserve.
         const isStatusOnly = ['Absence', 'Bench', 'Late', 'Tentative'].includes(s.className ?? '')
+        const status = isStatusOnly ? s.className!.toLowerCase() : (s.status ?? 'primary')
+        const className = isStatusOnly ? null : s.className ?? null
+        const role = roleFromRaidHelper(s.roleName as string | undefined) ?? (className ? inferRole(className, s.specName) : null)
+        const values = { name: s.name, className, specName: s.specName ?? null, role, status, position: s.position ?? null }
         await db.insert(schema.raidSignups).values({
-          id: s.id, eventId: ev.id, discordUserId: s.userId ?? null, name: s.name,
-          className: isStatusOnly ? null : s.className ?? null, specName: s.specName ?? null,
-          role: isStatusOnly ? null : inferRole(s.className, s.specName),
-          status: s.status ?? (isStatusOnly ? s.className!.toLowerCase() : 'primary'),
-          position: s.position ?? null, signedAt: s.entryTime ?? null
-        }).onConflictDoUpdate({
-          target: schema.raidSignups.id,
-          set: { name: s.name, className: isStatusOnly ? null : s.className ?? null, specName: s.specName ?? null, role: isStatusOnly ? null : inferRole(s.className, s.specName), status: s.status ?? (isStatusOnly ? s.className!.toLowerCase() : 'primary'), position: s.position ?? null }
-        })
+          id: s.id, eventId: ev.id, discordUserId: s.userId ?? null, ...values, signedAt: s.entryTime ?? null
+        }).onConflictDoUpdate({ target: schema.raidSignups.id, set: values })
       }
       imported++
     }
-    return { result: `${imported} evenement(s) importe(s)` }
+    // Pseudos Discord -> persos du roster (refait a chaque synchro : le roster evolue ; les choix manuels sont gardes)
+    const links = await linkSignups(list.map(e => e.id))
+    return { result: `${imported} evenement(s) importe(s), ${links.linked} inscrit(s) relie(s) a un perso, ${links.unlinked} sans perso` }
   }
 })

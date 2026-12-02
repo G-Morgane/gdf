@@ -5,6 +5,7 @@ import { equipSlots } from '~~/server/utils/loot'
 const route = useRoute()
 const router = useRouter()
 const { data, error, refresh } = await useFetch(`/api/characters/${route.params.name}`)
+const avatarOpen = ref(false)
 const toast = useToast()
 const { formatDate } = useWow()
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Personnage inconnu' })
@@ -102,6 +103,15 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 <template>
   <div v-if="data" class="space-y-4">
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+      <!-- Avatar : cliquable pour le changer si on peut modifier le perso -->
+      <button v-if="data.canEdit" type="button" class="group relative self-center" aria-label="Changer d'avatar" @click="avatarOpen = true">
+        <CharacterAvatar :character="c" :size="64" />
+        <span class="absolute inset-0 flex items-center justify-center rounded-md bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
+          <UIcon name="i-lucide-image-plus" class="size-5 text-white" />
+        </span>
+      </button>
+      <CharacterAvatar v-else :character="c" :size="64" class="self-center" />
+      <AvatarPicker v-model:open="avatarOpen" :character="c" @select="avatar => patchProfile({ avatar })" />
       <h1 class="text-3xl font-bold">{{ c.name }}</h1>
       <ClassBadge :class-name="c.className" />
       <span v-if="c.specName" class="text-neutral-300">{{ c.specName }}</span>
@@ -110,7 +120,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       <span class="ml-auto text-sm text-neutral-500">Mis à jour {{ formatDate(c.updatedAt) }} ({{ c.source }})</span>
     </div>
 
-    <div class="flex gap-1 border-b border-[#6b532c]">
+    <div class="flex gap-1 border-b border-accented">
       <button
         v-for="t in TABS" :key="t.id" type="button"
         class="wow-tab flex items-center gap-2 px-4 py-2 text-sm"
@@ -126,20 +136,20 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       <div class="grid gap-4 xl:grid-cols-5">
         <UCard class="xl:col-span-3" :ui="{ body: 'p-0 sm:p-0' }">
           <template #header><span>Équipement</span></template>
-          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :level="c.level" :average-item-level="c.averageItemLevel" />
+          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel" />
         </UCard>
 
         <div class="xl:col-span-2 space-y-4">
           <UCard>
             <template #header><span>Résultats en raid</span></template>
             <div v-if="lastRaid" class="grid grid-cols-2 gap-3 text-center">
-              <div class="rounded border border-[#4a3920] bg-black/30 p-3">
+              <div class="rounded-md border border-default bg-muted p-3">
                 <p class="text-[11px] uppercase tracking-wider text-neutral-500">Dernier raid</p>
                 <p class="text-4xl font-bold"><ParseBadge :value="lastRaid.avgParse" /></p>
                 <p class="text-xs text-neutral-500">meilleur <ParseBadge :value="lastRaid.bestParse" /></p>
                 <p v-if="trend != null" class="mt-1 text-xs" :class="trend >= 0 ? 'text-green-500' : 'text-red-500'">{{ trend >= 0 ? '▲' : '▼' }} {{ Math.abs(trend) }} vs raid précédent</p>
               </div>
-              <div class="rounded border border-[#4a3920] bg-black/30 p-3">
+              <div class="rounded-md border border-default bg-muted p-3">
                 <p class="text-[11px] uppercase tracking-wider text-neutral-500">Moyenne</p>
                 <p class="text-4xl font-bold"><ParseBadge :value="avgParse" /></p>
                 <p class="text-xs text-neutral-500">record <ParseBadge :value="bestParse" /></p>
@@ -157,7 +167,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
             <table v-if="perfs.length > 1" class="mt-4 w-full text-sm">
               <thead class="text-left"><tr><th class="py-1">Raid</th><th class="text-right">Parse</th><th class="text-right">Meilleur</th><th class="text-right">Morts</th></tr></thead>
               <tbody>
-                <tr v-for="p in perfs" :key="p.reportCode" class="border-t border-[#3d2f1c]">
+                <tr v-for="p in perfs" :key="p.reportCode" class="border-t border-default">
                   <td class="py-1"><NuxtLink :to="`/logs/${p.reportCode}`" class="hover:underline">{{ p.title }}</NuxtLink><p class="text-xs text-neutral-500">{{ formatDate(p.startAt) }}</p></td>
                   <td class="text-right"><ParseBadge :value="p.avgParse" /></td>
                   <td class="text-right"><ParseBadge :value="p.bestParse" /></td>
@@ -184,7 +194,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         <template #header><span>Recettes connues</span></template>
         <div class="grid gap-4 md:grid-cols-2">
           <div v-for="(list, prof) in byProfession" :key="prof">
-            <h3 class="mb-1 font-[family-name:var(--font-display)] text-gold-300">{{ prof }} ({{ list.length }})</h3>
+            <h3 class="mb-1 text-sm font-semibold text-highlighted">{{ prof }} ({{ list.length }})</h3>
             <ul class="text-sm columns-2 gap-4">
               <li v-for="r in list" :key="r">{{ r }}</li>
             </ul>
@@ -197,7 +207,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         <table class="w-full text-sm">
           <thead><tr class="text-left"><th>Date</th><th>Niveau</th><th>iLvl</th><th>Source</th></tr></thead>
           <tbody>
-            <tr v-for="s in data.snapshots" :key="s.id" class="border-t border-[#3d2f1c]">
+            <tr v-for="s in data.snapshots" :key="s.id" class="border-t border-default">
               <td class="py-1">{{ formatDate(s.takenAt) }}</td><td>{{ s.level ?? '' }}</td><td>{{ s.averageItemLevel ? Math.round(s.averageItemLevel) : '' }}</td><td>{{ s.source }}</td>
             </tr>
           </tbody>
@@ -225,7 +235,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
               <span class="text-xs normal-case text-neutral-400"><span class="text-gold-300">★</span> BiS à obtenir <span class="ml-2 text-green-400">✓</span> BiS porté</span>
             </div>
           </template>
-          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :level="c.level" :average-item-level="c.averageItemLevel" :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s">
+          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel" :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s">
             <p class="mt-3 max-w-44 text-[11px] text-neutral-500">Survole une case pour comparer ton objet à ton BiS, clique pour la gérer.</p>
           </Paperdoll>
         </UCard>
@@ -282,9 +292,9 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
             </div>
           </template>
           <ol v-if="a.top.length" class="grid gap-4 md:grid-cols-3">
-            <li v-for="(t, i) in a.top" :key="t.rule" class="space-y-2 rounded border border-[#4a3920] bg-black/30 p-3">
+            <li v-for="(t, i) in a.top" :key="t.rule" class="space-y-2 rounded-md border border-default bg-muted p-3">
               <div class="flex items-center gap-2">
-                <span class="flex size-7 items-center justify-center rounded-full border border-gold-600 bg-gradient-to-b from-[#6e0d07] to-[#3a0603] font-[family-name:var(--font-display)] text-sm font-bold text-gold-300">{{ i + 1 }}</span>
+                <span class="flex size-6 items-center justify-center rounded-full bg-accented text-xs font-semibold text-highlighted">{{ i + 1 }}</span>
                 <SeverityBadge :severity="t.severity" />
                 <span class="ml-auto text-xs text-neutral-500" title="Gain estimé à corriger ce point">impact {{ t.impact }}</span>
               </div>
@@ -340,7 +350,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
           <table class="w-full text-sm">
             <thead class="text-left"><tr><th class="py-1">Boss</th><th>Évolution</th><th class="text-right">Moyenne</th><th class="text-right">Dernier</th><th class="text-right">Meilleur</th></tr></thead>
             <tbody>
-              <tr v-for="b in bosses" :key="b.name" class="border-t border-[#3d2f1c]">
+              <tr v-for="b in bosses" :key="b.name" class="border-t border-default">
                 <td class="py-1.5">{{ b.name }}</td>
                 <td><Sparkline :values="b.values" /></td>
                 <td class="text-right"><ParseBadge :value="b.avg" /></td>
@@ -368,7 +378,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="f in g.fights" :key="f.id" class="border-t border-[#3d2f1c]">
+                <tr v-for="f in g.fights" :key="f.id" class="border-t border-default">
                   <td class="py-1.5 whitespace-nowrap">{{ f.encounterName }}</td>
                   <td :class="f.kill ? 'text-green-500' : 'text-red-500'">{{ f.kill ? 'Kill' : 'Wipe' }}</td>
                   <td class="text-right tabular-nums">{{ fmtSec(f.durationSec) }}</td>

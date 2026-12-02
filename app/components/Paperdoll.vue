@@ -8,6 +8,8 @@ const props = defineProps<{
   name: string
   className?: string | null
   race?: string | null
+  /** Portrait choisi : sa version en pied s'affiche au centre (sinon celle attribuee selon la classe) */
+  avatar?: string | null
   level?: number | null
   averageItemLevel?: number | null
   /** Objets BiS par case (mode comparaison) */
@@ -23,6 +25,7 @@ const bisState = (slot: string) => {
 }
 
 const { classLabel, classColor } = useWow()
+const figure = computed(() => fullAvatarUrl(characterAvatar({ name: props.name, avatar: props.avatar, className: props.className, race: props.race })))
 
 const SLOTS: Record<string, { label: string, icon: string }> = {
   HEAD: { label: 'Tête', icon: 'i-game-icons-visored-helm' },
@@ -74,8 +77,10 @@ const accent = computed(() => classColor(props.className))
         </div>
       </div>
 
-      <div class="order-2 flex flex-col items-center justify-center text-center rounded-md character-bg px-2 py-6">
-        <UIcon :name="SLOTS.CHEST!.icon" class="size-24 sm:size-32 opacity-25" :style="{ color: accent }" />
+      <!-- Centre : le personnage en pied (version complete de son avatar), infos par-dessus en bas -->
+      <div class="order-2 relative flex min-h-80 flex-col items-center justify-end overflow-hidden text-center rounded-md character-bg px-2 pb-4 pt-6">
+        <img :src="figure" alt="" aria-hidden="true" class="character-figure" draggable="false">
+        <div class="character-info relative">
         <p class="mt-3 text-lg font-semibold" :style="{ color: accent }">{{ name }}</p>
         <p class="text-xs text-neutral-400">Niveau {{ level ?? '?' }} {{ race ? RACES[race] ?? race : '' }} {{ className ? classLabel(className) : '' }}</p>
         <div v-if="averageItemLevel" class="mt-4">
@@ -84,6 +89,7 @@ const accent = computed(() => classColor(props.className))
         </div>
         <p v-if="!equipment.length" class="mt-4 text-sm text-neutral-500">Pas d'équipement importé.</p>
         <slot />
+        </div>
       </div>
     </div>
 
@@ -105,6 +111,23 @@ const accent = computed(() => classColor(props.className))
 :deep(.slot-selected) > .slot {
   outline: 2px solid var(--color-gold-400);
   outline-offset: 2px;
+}
+.character-figure {
+  position: absolute;
+  inset: 0.5rem 0.5rem 0;
+  width: calc(100% - 1rem);
+  height: calc(100% - 0.5rem);
+  object-fit: contain;
+  object-position: center bottom;
+  user-select: none;
+  pointer-events: none;
+}
+/* Infos lisibles par-dessus le personnage : fondu sombre en bas */
+.character-info {
+  width: 100%;
+  padding-top: 1.75rem;
+  background: linear-gradient(to top, rgb(14 12 10 / 0.88) 40%, transparent);
+  border-radius: 0 0 0.375rem 0.375rem;
 }
 .character-bg {
   background: radial-gradient(circle at 50% 40%, rgb(255 255 255 / 0.04), transparent 70%);

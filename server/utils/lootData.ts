@@ -15,17 +15,17 @@ export async function requireCharacterEditor(event: H3Event, characterId: number
   return user
 }
 
-/** Presence sur les derniers raids passes, par nom de personnage. */
-export async function attendanceByName(): Promise<Record<string, { present: number, total: number }>> {
+/** Presence sur les derniers raids passes, par perso (inscriptions reliees au roster, cf. signupLinks). */
+export async function attendanceByCharacter(): Promise<Record<number, { present: number, total: number }>> {
   const db = useDb()
   const events = await db.select({ id: schema.raidEvents.id }).from(schema.raidEvents)
     .where(lt(schema.raidEvents.startAt, new Date())).orderBy(desc(schema.raidEvents.startAt)).limit(ATTENDANCE_EVENTS)
   if (!events.length) return {}
-  const signups = await db.select({ name: schema.raidSignups.name, status: schema.raidSignups.status }).from(schema.raidSignups)
-    .where(inArray(schema.raidSignups.eventId, events.map(e => e.id)))
-  const out: Record<string, { present: number, total: number }> = {}
+  const signups = await db.select({ characterId: schema.raidSignups.characterId, status: schema.raidSignups.status }).from(schema.raidSignups)
+    .where(and(inArray(schema.raidSignups.eventId, events.map(e => e.id)), isNotNull(schema.raidSignups.characterId)))
+  const out: Record<number, { present: number, total: number }> = {}
   for (const s of signups) {
-    const a = (out[s.name] ??= { present: 0, total: events.length })
+    const a = (out[s.characterId!] ??= { present: 0, total: events.length })
     if (s.status === 'primary' || s.status === 'late') a.present++
   }
   return out
@@ -54,13 +54,13 @@ export async function candidatesFor(item: LootItem): Promise<Candidate[]> {
   const [awards, attendance] = await Promise.all([
     db.select({ characterId: schema.lootAwards.characterId, awardedAt: schema.lootAwards.awardedAt }).from(schema.lootAwards)
       .where(and(inArray(schema.lootAwards.characterId, pool.map(c => c.id)), gte(schema.lootAwards.awardedAt, since), eq(schema.lootAwards.status, 'confirmed'))),
-    attendanceByName()
+    attendanceByCharacter()
   ])
   return pool.map(c => ({
     characterId: c.id, name: c.name, className: c.className, specName: c.specName, isMain: c.isMain, equipment: c.equipment,
     bisRank: rankBy[c.id] ?? null,
     awards: awards.filter(a => a.characterId === c.id).map(a => a.awardedAt),
-    attendance: attendance[c.name] ?? { present: 0, total: 0 }
+    attendance: attendance[c.id] ?? { present: 0, total: 0 }
   }))
 }
 

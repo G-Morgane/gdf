@@ -41,7 +41,7 @@ const slotLabel = (s: string) => ITEM_SLOT_LABELS[s] ?? s
     </UCard>
 
     <template v-else>
-      <div class="wow-panel flex flex-wrap items-center gap-3 rounded-lg px-4 py-3 text-sm">
+      <div class="wow-panel flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
         <span class="text-neutral-300">D'après la liste BiS Wowhead de ta spé et ton équipement actuel.</span>
         <a :href="data.url!" target="_blank" rel="noopener" class="text-gold-300 hover:underline">Voir le guide <UIcon name="i-lucide-external-link" class="size-3" /></a>
         <span v-if="data.syncedAt" class="text-xs text-neutral-500">Liste importée le {{ formatDate(data.syncedAt) }}</span>
@@ -53,7 +53,7 @@ const slotLabel = (s: string) => ITEM_SLOT_LABELS[s] ?? s
       </UCard>
 
       <div v-else class="grid gap-4 lg:grid-cols-2">
-        <UCard v-for="(d, i) in top" :key="d.zoneId" :class="i === 0 && 'lg:col-span-2 ring-1 ring-gold-400/40'">
+        <UCard v-for="(d, i) in top" :key="d.zoneId" :class="i === 0 && 'lg:col-span-2'">
           <template #header>
             <div class="flex flex-wrap items-baseline gap-3">
               <span class="text-lg font-bold tabular-nums text-gold-300">#{{ i + 1 }}</span>

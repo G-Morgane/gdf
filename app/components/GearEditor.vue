@@ -29,7 +29,7 @@ async function save(slot: string, clear = false) {
 <template>
   <table class="w-full text-sm">
     <tbody>
-      <tr v-for="[slot, label] in rows" :key="slot" class="border-t border-[#3d2f1c] first:border-t-0">
+      <tr v-for="[slot, label] in rows" :key="slot" class="border-t border-default first:border-t-0">
         <td class="w-28 py-1.5 text-neutral-400">{{ label }}</td>
         <template v-if="editing === slot">
           <td colspan="2">

@@ -8,8 +8,29 @@
 -- Compatible API moderne (C_TradeSkillUI) avec repli sur l'API Classic (GetTradeSkillInfo).
 local ADDON, ns = ...
 
-ForeverGuildExportDB = ForeverGuildExportDB or { version = 1, roster = {}, characters = {} }
-ForeverGuildExportDB.loot = ForeverGuildExportDB.loot or {}
+-- Le client Forever range les fonctions d'objet dans C_Item (API moderne) : repli sur les deux
+local C_Item = C_Item or {}
+local GetItemInfo = GetItemInfo or C_Item.GetItemInfo
+local GetItemStats = GetItemStats or C_Item.GetItemStats
+local GetDetailedItemLevelInfo = GetDetailedItemLevelInfo or C_Item.GetDetailedItemLevelInfo
+
+-- Le jeu charge les donnees sauvegardees APRES l'execution de ce fichier (ADDON_LOADED) :
+-- les champs manquants sont donc completes ici et de nouveau a ADDON_LOADED.
+local function initDB()
+  ForeverGuildExportDB = ForeverGuildExportDB or {}
+  local db = ForeverGuildExportDB
+  -- Version 2 : noms complets (prenom + nom). Les donnees de personnages d'avant sont refaites automatiquement.
+  if (db.version or 1) < 2 then db.characters = {}; db.members = {} end
+  db.version = 2
+  db.roster = db.roster or {}
+  db.characters = db.characters or {}
+  db.loot = db.loot or {}
+  db.members = db.members or {}
+  db.inspected = nil -- ancien format
+  db.debugTalents = nil
+  if db.inspectEnabled == nil then db.inspectEnabled = true end
+end
+initDB()
 
 local SLOTS = {
   [1] = 'HEAD', [2] = 'NECK', [3] = 'SHOULDER', [4] = 'SHIRT', [5] = 'CHEST', [6] = 'WAIST', [7] = 'LEGS', [8] = 'FEET',
@@ -17,9 +38,19 @@ local SLOTS = {
   [15] = 'BACK', [16] = 'MAIN_HAND', [17] = 'OFF_HAND', [18] = 'RANGED', [19] = 'TABARD'
 }
 
+-- Sur Forever, les personnages ont un prenom et un nom (« Shaelin Galathynius ») : UnitFullName renvoie
+-- les deux morceaux comme si le nom de famille etait le royaume. On recolle le nom complet, et le royaume
+-- vaut 'forever' comme dans le roster de guilde (dont les noms n'ont pas de suffixe -Royaume).
+local function unitIdentity(unit)
+  local first, second = UnitFullName(unit)
+  if not first then return nil end
+  local realm = GetNormalizedRealmName and GetNormalizedRealmName()
+  if second and second ~= '' and second ~= realm then return first .. ' ' .. second, 'forever' end
+  return first, 'forever'
+end
+
 local function playerKey()
-  local name, realm = UnitFullName('player')
-  return name, (realm and realm ~= '' and realm) or GetRealmName() or 'forever'
+  return unitIdentity('player')
 end
 
 local function currentCharacter()
@@ -60,8 +91,10 @@ end
 
 local function scanEquipment()
   local c = currentCharacter()
-  local avg
-  c.equipment, avg = readEquipment('player')
+  local equipment, avg = readEquipment('player')
+  -- A la deconnexion le jeu ne renvoie deja plus les objets portes : un scan vide n'efface rien
+  if #equipment == 0 then return end
+  c.equipment = equipment
   if avg then c.averageItemLevel = avg end
 end
 
@@ -117,7 +150,6 @@ local function scanTradeSkill()
       end
     end
     setRecipes(c, professionName, list)
-    print('|cff33ff99FGE|r ' .. professionName .. ' : ' .. #list .. ' recette(s)')
   elseif GetNumTradeSkills then
     local professionName = GetTradeSkillLine()
     if not professionName or professionName == 'UNKNOWN' then return end
@@ -130,7 +162,6 @@ local function scanTradeSkill()
       end
     end
     setRecipes(c, professionName, list)
-    print('|cff33ff99FGE|r ' .. professionName .. ' : ' .. #list .. ' recette(s)')
   end
 end
 
@@ -154,7 +185,6 @@ local function scanRoster()
     end
   end
   ForeverGuildExportDB.roster = roster
-  print('|cff33ff99FGE|r roster : ' .. #roster .. ' membre(s)')
 end
 
 -- ---------- butin de raid ----------
@@ -177,7 +207,7 @@ local LOOT_SELF = { toPattern(LOOT_ITEM_SELF_MULTIPLE), toPattern(LOOT_ITEM_SELF
 local function parseLoot(msg)
   for _, pat in ipairs(LOOT_SELF) do
     local link = pat and msg:match(pat)
-    if link then return UnitName('player'), link end
+    if link then return (playerKey()), link end
   end
   for _, pat in ipairs(LOOT_OTHER) do
     local who, link = nil, nil
@@ -226,10 +256,71 @@ local function readTalents(isInspect)
   return out
 end
 
+-- Specialisation (systeme de talents moderne du client Forever) : nom localise, ex. « Précision »
+-- Specialisation deduite des talents. Sur Forever, le jeu n'a qu'une spe par classe (« Chasseur ») et un
+-- seul arbre de talents moderne (C_Traits) qui reprend les trois arbres Classic cote a cote :
+-- on regroupe les noeuds par colonne (posX) en trois branches, la branche la plus remplie donne la spe.
+local BRANCHES = {
+  WARRIOR = { 'Armes', 'Fureur', 'Protection' }, PALADIN = { 'Sacré', 'Protection', 'Vindicte' },
+  HUNTER = { 'Maîtrise des bêtes', 'Précision', 'Survie' }, ROGUE = { 'Assassinat', 'Combat', 'Finesse' },
+  PRIEST = { 'Discipline', 'Sacré', 'Ombre' }, SHAMAN = { 'Élémentaire', 'Amélioration', 'Restauration' },
+  MAGE = { 'Arcanes', 'Feu', 'Givre' }, WARLOCK = { 'Affliction', 'Démonologie', 'Destruction' },
+  DRUID = { 'Équilibre', 'Combat farouche', 'Restauration' }
+}
+local BRANCH_GAP = 1500 -- ecart horizontal minimal entre deux branches (les colonnes d'une branche sont espacees de 600)
+
+local function specFromTraits(configID, classFile)
+  local names = classFile and BRANCHES[classFile]
+  if not names or not configID or not C_Traits then
+    ForeverGuildExportDB.specError = 'classe=' .. tostring(classFile) .. ' config=' .. tostring(configID) .. ' C_Traits=' .. tostring(C_Traits)
+    return nil
+  end
+  local ok, spec = pcall(function()
+    local info = C_Traits.GetConfigInfo(configID)
+    if not info or not info.treeIDs then return nil end
+    local nodes = {}
+    for _, treeID in ipairs(info.treeIDs) do
+      for _, nodeID in ipairs(C_Traits.GetTreeNodes(treeID)) do
+        local n = C_Traits.GetNodeInfo(configID, nodeID)
+        if n and n.ID and n.ID ~= 0 and n.posX then nodes[#nodes + 1] = { x = n.posX, rank = n.ranksPurchased or n.activeRank or 0 } end
+      end
+    end
+    table.sort(nodes, function(p, q) return p.x < q.x end)
+    local clusters, cur = {}, nil
+    for _, n in ipairs(nodes) do
+      if not cur or n.x - cur.last > BRANCH_GAP then cur = { count = 0, points = 0 }; clusters[#clusters + 1] = cur end
+      cur.count, cur.points, cur.last = cur.count + 1, cur.points + n.rank, n.x
+    end
+    -- Les noeuds isoles (position aberrante) ne forment pas une branche
+    local branches = {}
+    for _, c in ipairs(clusters) do if c.count >= 3 then branches[#branches + 1] = c end end
+    if #branches ~= 3 then error(#nodes .. ' noeud(s), ' .. #branches .. ' branche(s)') end
+    local best, bestPoints = nil, 0
+    for i, c in ipairs(branches) do if c.points > bestPoints then best, bestPoints = i, c.points end end
+    return best and names[best]
+  end)
+  -- Raison d'un echec, gardee dans le fichier sauvegarde pour diagnostic
+  ForeverGuildExportDB.specError = (not ok) and tostring(spec) or (not spec and 'aucun point') or nil
+  return ok and spec or nil
+end
+
+-- unit = 'player', ou l'unite inspectee (apres INSPECT_READY)
+local function readSpec(unit)
+  local _, classFile = UnitClass(unit)
+  local configID
+  if unit == 'player' then
+    configID = C_ClassTalents and C_ClassTalents.GetActiveConfigID and C_ClassTalents.GetActiveConfigID()
+  else
+    configID = Constants and Constants.TraitConsts and Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID or -1
+  end
+  return specFromTraits(configID, classFile)
+end
+
 local function scanTalents()
   local c = currentCharacter()
   local t = readTalents(false)
   if #t > 0 then c.talents = t end
+  c.spec = readSpec('player') or c.spec
 end
 
 -- ---------- membres de guilde ----------
@@ -240,9 +331,6 @@ end
 --    contient donc toute la guilde vue par l'addon.
 -- 2. Inspection : pour les membres sans addon, inspection un par un quand ils sont a portee
 --    (groupe, raid, cible, survol), hors combat. Le serveur limite les inspections.
-ForeverGuildExportDB.inspected = nil -- ancien format
-ForeverGuildExportDB.members = ForeverGuildExportDB.members or {}
-if ForeverGuildExportDB.inspectEnabled == nil then ForeverGuildExportDB.inspectEnabled = true end
 local PREFIX = 'FGE1'
 local INSPECT_INTERVAL = 2
 local INSPECT_REFRESH = 30 * 60
@@ -252,7 +340,6 @@ local CHUNK = 230
 local REPLY_COOLDOWN = 5 * 60
 
 local function now() return GetServerTime and GetServerTime() or time() end
-local function myRealm() return select(2, playerKey()) end
 
 local function memberRecord(name, realm)
   local key = name .. '-' .. realm
@@ -280,7 +367,7 @@ end
 -- Encodage compact : champs separes par ^, entrees par ~, valeurs par #
 local function encodeSelf(full)
   local c = currentCharacter()
-  local f = { 'V=1', 'L=' .. (c.level or 0), 'C=' .. (c.className or ''), 'R=' .. (c.race or ''), 'S=' .. c.exportedAt }
+  local f = { 'V=1', 'L=' .. (c.level or 0), 'C=' .. (c.className or ''), 'R=' .. (c.race or ''), 'S=' .. c.exportedAt, 'Z=' .. (c.spec or '') }
   local list = {}
   for _, t in ipairs(c.talents or {}) do list[#list + 1] = t.name .. '#' .. t.points end
   f[#f + 1] = 'T=' .. table.concat(list, '~')
@@ -314,7 +401,8 @@ end
 
 local function decodeMember(sender, body)
   local name, realm = strsplit('-', sender)
-  realm = realm or myRealm()
+  if name == playerKey() then return end -- notre propre envoi renvoye par le canal
+  realm = realm or 'forever'
   local fields = {}
   for k, v in body:gmatch('(%u)=([^%^]*)') do fields[k] = v end
   local m = memberRecord(name, realm)
@@ -322,6 +410,7 @@ local function decodeMember(sender, body)
   m.level = tonumber(fields.L) or m.level
   if fields.C and fields.C ~= '' then m.className = fields.C end
   if fields.R and fields.R ~= '' then m.race = fields.R end
+  if fields.Z and fields.Z ~= '' then m.spec = fields.Z end
   if fields.T then
     m.talents = {}
     for _, p in ipairs(entries(fields.T)) do m.talents[#m.talents + 1] = { name = p[1], points = tonumber(p[2]) or 0 } end
@@ -367,7 +456,7 @@ end
 local inbox = {}
 local function onAddonMessage(prefix, msg, channel, sender)
   if prefix ~= PREFIX or channel ~= 'GUILD' then return end
-  local me = UnitName('player')
+  local me = playerKey()
   if sender == me or strsplit('-', sender) == me then return end
   if msg == 'Q' then
     -- Un autre addon demande les donnees : reponse etalee pour ne pas saturer le canal
@@ -386,7 +475,6 @@ local function onAddonMessage(prefix, msg, channel, sender)
   if not buf.parts[i] then buf.parts[i] = chunk; buf.got = buf.got + 1 end
   if buf.got == n then
     inbox[k] = nil
-    if not sender:find('-') then sender = sender .. '-' .. myRealm() end
     decodeMember(sender, table.concat(buf.parts))
   end
   -- Purge des envois incomplets
@@ -404,9 +492,8 @@ local function candidateUnits()
 end
 
 local function unitKey(unit)
-  local name, realm = UnitFullName(unit)
+  local name, realm = unitIdentity(unit)
   if not name then return nil end
-  realm = (realm and realm ~= '' and realm) or myRealm()
   return name .. '-' .. realm, name, realm
 end
 
@@ -442,6 +529,7 @@ local function storeInspect()
     m.className, m.race, m.level, m.equipment, m.averageItemLevel, m.exportedAt = classFile, raceFile, UnitLevel(unit), equipment, avg, now()
     local talents = readTalents(true)
     if #talents > 0 then m.talents = talents end
+    m.spec = readSpec(unit) or m.spec
     if not m.hasAddon then m.via = 'inspect' end
   end
   finishInspect()
@@ -517,25 +605,21 @@ end
 -- ---------- evenements ----------
 local equipTimer
 local ev = CreateFrame('Frame')
-ev:RegisterEvent('PLAYER_LOGIN')
-ev:RegisterEvent('PLAYER_EQUIPMENT_CHANGED')
-ev:RegisterEvent('GUILD_ROSTER_UPDATE')
-ev:RegisterEvent('SKILL_LINES_CHANGED')
-ev:RegisterEvent('TRADE_SKILL_SHOW')
-ev:RegisterEvent('TRADE_SKILL_LIST_UPDATE')
-ev:RegisterEvent('TRADE_SKILL_UPDATE')
-ev:RegisterEvent('PLAYER_LOGOUT')
-ev:RegisterEvent('CHAT_MSG_LOOT')
-ev:RegisterEvent('INSPECT_READY')
-ev:RegisterEvent('CHAT_MSG_ADDON')
-ev:RegisterEvent('CHARACTER_POINTS_CHANGED')
+-- Un evenement inconnu du client fait echouer RegisterEvent : on les enregistre un par un
+for _, name in ipairs({ 'ADDON_LOADED', 'PLAYER_LOGIN', 'PLAYER_EQUIPMENT_CHANGED', 'GUILD_ROSTER_UPDATE', 'SKILL_LINES_CHANGED', 'TRADE_SKILL_SHOW',
+  'TRADE_SKILL_LIST_UPDATE', 'TRADE_SKILL_UPDATE', 'PLAYER_LOGOUT', 'CHAT_MSG_LOOT', 'INSPECT_READY', 'CHAT_MSG_ADDON', 'CHARACTER_POINTS_CHANGED', 'PLAYER_SPECIALIZATION_CHANGED', 'TRAIT_CONFIG_UPDATED' }) do
+  pcall(ev.RegisterEvent, ev, name)
+end
 ev:SetScript('OnEvent', function(_, event, ...)
-  if event == 'CHAT_MSG_LOOT' then onLoot(...)
+  if event == 'ADDON_LOADED' then
+    if ... == ADDON then initDB() end
+  elseif event == 'CHAT_MSG_LOOT' then onLoot(...)
   elseif event == 'CHAT_MSG_ADDON' then onAddonMessage(...)
-  elseif event == 'CHARACTER_POINTS_CHANGED' then scanTalents()
+  elseif event == 'CHARACTER_POINTS_CHANGED' or event == 'PLAYER_SPECIALIZATION_CHANGED' or event == 'TRAIT_CONFIG_UPDATED' then scanTalents()
   elseif event == 'INSPECT_READY' then
     if pending and ... == pending.guid then storeInspect() end
   elseif event == 'PLAYER_LOGIN' then
+    initDB()
     C_Timer.After(5, function()
       scanEquipment(); scanProfessionLevels(); scanTalents()
       if C_GuildInfo and C_GuildInfo.GuildRoster then C_GuildInfo.GuildRoster() elseif GuildRoster then GuildRoster() end

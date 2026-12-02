@@ -44,8 +44,8 @@ async function award(characterId: number, name: string) {
       Personne ne l'a dans sa liste BiS et aucun joueur d'une classe concernée n'y gagne. Ajoute-le dans la liste BiS d'un joueur pour obtenir une recommandation.
     </p>
     <ol v-else class="space-y-2">
-      <li v-for="(r, i) in shown" :key="r.characterId" class="flex flex-wrap items-center gap-3 rounded border p-2.5" :class="i === 0 ? 'border-gold-600 bg-gold-950/40' : 'border-[#3d2f1c] bg-black/20'">
-        <span class="flex size-7 shrink-0 items-center justify-center rounded-full border font-[family-name:var(--font-display)] text-sm font-bold" :class="i === 0 ? 'border-gold-500 text-gold-300' : 'border-neutral-700 text-neutral-400'">{{ i + 1 }}</span>
+      <li v-for="(r, i) in shown" :key="r.characterId" class="flex flex-wrap items-center gap-3 rounded border p-2.5" :class="i === 0 ? 'border-gold-700 bg-gold-950/30' : 'border-default bg-muted'">
+        <span class="flex size-7 shrink-0 items-center justify-center rounded-full border text-sm font-semibold" :class="i === 0 ? 'border-gold-500 text-gold-300' : 'border-neutral-700 text-neutral-400'">{{ i + 1 }}</span>
         <div class="min-w-40">
           <NuxtLink :to="`/roster/${r.name}?tab=butin`" class="font-semibold hover:underline">{{ r.name }}</NuxtLink>
           <div class="flex items-center gap-2 text-xs text-neutral-400"><ClassBadge :class-name="r.className" :label="r.specName ?? undefined" /><UBadge size="sm" variant="outline" :color="r.kind === 'bis' ? 'primary' : 'neutral'">{{ AWARD_KINDS[r.kind] }}</UBadge></div>

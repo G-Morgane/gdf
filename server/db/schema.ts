@@ -27,6 +27,7 @@ export const characters = pgTable('characters', {
   ownerDiscordId: text('owner_discord_id').references(() => users.id),
   isMain: boolean('is_main').notNull().default(false),
   specName: text('spec_name'), // specialisation jouee en raid (saisie a la main, sinon deduite des talents)
+  avatar: text('avatar'), // portrait choisi (shared/utils/avatars), sinon attribue selon la classe
   talents: jsonb('talents').$type<TalentTree[]>(), // points par arbre, remontes par l'addon
   averageItemLevel: real('average_item_level'),
   equipment: jsonb('equipment').$type<EquipmentItem[]>().notNull().default([]),
@@ -80,6 +81,7 @@ export const raidEvents = pgTable('raid_events', {
   leaderName: text('leader_name'),
   channelId: text('channel_id'),
   templateId: text('template_id'),
+  raidSize: integer('raid_size'), // places en raid reglees par un officier (sinon RAID_SIZE) ; jamais ecrase par la synchro
   raw: jsonb('raw').notNull(),
   syncedAt: timestamp('synced_at').notNull().defaultNow()
 }, t => [index('raid_events_start').on(t.startAt)])
@@ -94,8 +96,18 @@ export const raidSignups = pgTable('raid_signups', {
   role: text('role'), // Tank | Healer | Melee | Ranged
   status: text('status'), // primary | bench | late | tentative | absence
   position: integer('position'),
-  signedAt: timestamp('signed_at')
-}, t => [index('raid_signups_event').on(t.eventId)])
+  signedAt: timestamp('signed_at'),
+  // Perso du roster correspondant (pseudo Discord != nom du perso) ; linkLocked = choisi a la main, garde a la synchro
+  characterId: integer('character_id').references(() => characters.id, { onDelete: 'set null' }),
+  linkLocked: boolean('link_locked').notNull().default(false)
+}, t => [index('raid_signups_event').on(t.eventId), index('raid_signups_character').on(t.characterId)])
+
+/** Persos joues par un compte Discord, appris des liaisons d'inscriptions (sert aux raids suivants). */
+export const discordCharacters = pgTable('discord_characters', {
+  discordUserId: text('discord_user_id').notNull(),
+  characterId: integer('character_id').notNull().references(() => characters.id, { onDelete: 'cascade' }),
+  updatedAt: timestamp('updated_at').notNull().defaultNow()
+}, t => [uniqueIndex('discord_characters_pair').on(t.discordUserId, t.characterId)])
 
 /** Composition proposee par l'optimiseur (ou editee a la main). */
 export const raidCompositions = pgTable('raid_compositions', {

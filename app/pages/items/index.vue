@@ -56,7 +56,7 @@ const stats = computed(() => ({
       <table class="w-full text-sm">
         <thead class="text-left text-neutral-400"><tr class="[&>th]:px-3 [&>th]:py-2"><th>Objet</th><th>Emplacement</th><th>Source</th><th>Tension</th><th class="text-right">En attente</th><th class="text-right" title="Joueurs qui l'ont en priorité 1">Prio 1</th><th class="text-right">Servis</th><th>Dernière attribution</th></tr></thead>
         <tbody>
-          <tr v-for="i in rows" :key="i.id" class="border-t border-[#3d2f1c] [&>td]:px-3 [&>td]:py-1.5">
+          <tr v-for="i in rows" :key="i.id" class="border-t border-default [&>td]:px-3 [&>td]:py-1.5">
             <td><ItemName :id="i.id" :name="i.name" :quality="i.quality" :item-level="i.itemLevel" /></td>
             <td class="text-neutral-400">{{ i.slot ? ITEM_SLOT_LABELS[i.slot] : '' }}</td>
             <td class="text-neutral-400">{{ i.source }}</td>

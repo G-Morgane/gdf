@@ -1,127 +1,104 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* Theme inspire de l'interface de WoW : fonds cuir sombre, cadres dores, titres facon Friz Quadrata */
+/* Theme sobre facon outil de raid (Warcraft Logs, Raider.io) : fond anthracite uni, une seule police,
+   un seul accent discret ; les couleurs de classe sont les seules couleurs fortes. */
 @theme static {
-  --font-sans: 'Roboto Condensed', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Cinzel', Georgia, serif;
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Ancienne police de titre : alignee sur le texte courant */
+  --font-display: var(--font-sans);
 
-  /* Or de l'interface (jaune des titres du jeu = #ffd100) */
-  --color-gold-50: #fffbea;
-  --color-gold-100: #fff3c4;
-  --color-gold-200: #ffe58a;
-  --color-gold-300: #ffd84f;
-  --color-gold-400: #ffd100;
-  --color-gold-500: #e0b100;
-  --color-gold-600: #b88a12;
-  --color-gold-700: #8f6a12;
-  --color-gold-800: #6b4f14;
-  --color-gold-900: #4a3712;
-  --color-gold-950: #2a1f0a;
+  /* Accent (nom « gold » garde pour les classes existantes) : orange des objets legendaires, desature */
+  --color-gold-50: #fff7ed;
+  --color-gold-100: #ffedd5;
+  --color-gold-200: #fed7aa;
+  --color-gold-300: #f8b77a;
+  --color-gold-400: #f09a4f;
+  --color-gold-500: #e08236;
+  --color-gold-600: #c06a24;
+  --color-gold-700: #94511c;
+  --color-gold-800: #6b3b17;
+  --color-gold-900: #4a2a12;
+  --color-gold-950: #29170a;
 }
 
 .dark {
-  --ui-bg: #0d0a07;
-  --ui-bg-muted: #17120c;
-  --ui-bg-elevated: #1d160e;
-  --ui-bg-accented: #2a2016;
-  --ui-border: #3d2f1c;
-  --ui-border-muted: #4a3920;
-  --ui-border-accented: #6b532c;
-  --ui-text: #e9dfc6;
-  --ui-text-toned: #d4c6a5;
-  --ui-text-highlighted: #fff7e0;
-  --ui-text-muted: #a8977a;
-  --ui-text-dimmed: #7d6e57;
+  --ui-bg: #111215;
+  --ui-bg-muted: #16171b;
+  --ui-bg-elevated: #1b1c21;
+  --ui-bg-accented: #24262c;
+  --ui-border: #26282e;
+  --ui-border-muted: #2e3037;
+  --ui-border-accented: #3a3d45;
+  --ui-text: #d5d7dc;
+  --ui-text-toned: #c2c5cc;
+  --ui-text-highlighted: #f3f4f6;
+  --ui-text-muted: #8b8f99;
+  --ui-text-dimmed: #646873;
   --ui-primary: var(--color-gold-400);
+  --ui-radius: 0.375rem;
 }
 
 body {
-  background-color: #0b0805;
-  background-image:
-    radial-gradient(ellipse at 50% -10%, rgb(120 70 20 / 0.25), transparent 60%),
-    radial-gradient(ellipse at 50% 120%, rgb(0 0 0 / 0.9), transparent 60%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
-  background-attachment: fixed;
+  background: var(--ui-bg);
+  font-feature-settings: 'tnum';
 }
 
 h1 {
-  font-family: var(--font-display);
-  color: var(--color-gold-400);
-  text-shadow: 0 1px 0 #000, 0 0 12px rgb(255 180 0 / 0.15);
-  letter-spacing: 0.02em;
+  color: var(--ui-text-highlighted);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
-/* Cadre de fenetre : bordure doree, filet interieur, ombre portee */
+/* Panneaux (UCard) : a plat, filet fin */
 .wow-panel {
-  position: relative;
-  background: linear-gradient(180deg, rgb(32 24 15 / 0.96), rgb(13 10 7 / 0.98));
-  border: 1px solid #6b532c;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgb(255 230 160 / 0.1), 0 10px 28px rgb(0 0 0 / 0.55);
-}
-.wow-panel::before {
-  content: '';
-  position: absolute;
-  inset: 3px;
-  border: 1px solid rgb(199 156 62 / 0.18);
-  border-radius: 2px;
-  pointer-events: none;
+  background: var(--ui-bg-elevated);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
 }
 .wow-panel-header {
-  font-family: var(--font-display);
-  color: var(--color-gold-400);
-  text-shadow: 0 1px 0 #000;
-  background: linear-gradient(180deg, rgb(70 45 18 / 0.45), transparent);
-  border-bottom: 1px solid transparent;
-  border-image: linear-gradient(90deg, transparent, #8f6a12 20%, #c79c3e 50%, #8f6a12 80%, transparent) 1;
-}
-.wow-panel-header .text-neutral-500,
-.wow-panel-header .text-sm {
-  font-family: var(--font-sans);
-  text-shadow: none;
+  color: var(--ui-text-highlighted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--ui-border);
 }
 
-/* Bouton rouge a bord dore du jeu */
+/* Bouton principal : plein, sans relief */
 .wow-btn {
-  font-family: var(--font-display);
-  color: var(--color-gold-300);
-  background: linear-gradient(180deg, #9e1a10 0%, #6e0d07 55%, #4a0603 100%);
-  border: 1px solid #c79c3e;
-  box-shadow: 0 0 0 1px #000, inset 0 1px 0 rgb(255 200 150 / 0.35), inset 0 -2px 4px rgb(0 0 0 / 0.5);
-  text-shadow: 0 1px 0 #000;
+  color: #1a1205;
+  background: var(--color-gold-400);
 }
 .wow-btn:hover {
-  color: #fff3c4;
-  background: linear-gradient(180deg, #b8231a 0%, #82110a 55%, #560805 100%);
+  background: var(--color-gold-300);
 }
 
-/* Onglets de navigation */
+/* Onglets (fiche personnage) : soulignement simple */
 .wow-tab {
-  font-family: var(--font-display);
-  color: #c9b48a;
-  border-radius: 3px 3px 0 0;
+  color: var(--ui-text-muted);
+  border-bottom: 2px solid transparent;
 }
 .wow-tab:hover {
-  color: var(--color-gold-400);
-  background: rgb(255 209 0 / 0.06);
+  color: var(--ui-text-highlighted);
 }
 .wow-tab-active {
-  color: var(--color-gold-400);
-  background: linear-gradient(180deg, transparent, rgb(255 209 0 / 0.1));
-  box-shadow: inset 0 -2px 0 var(--color-gold-500);
+  color: var(--ui-text-highlighted);
+  border-bottom-color: var(--color-gold-400);
 }
 
-.wow-topbar {
-  background: linear-gradient(180deg, #1f170e, #0f0b07);
-  border-bottom: 1px solid #6b532c;
-  box-shadow: 0 1px 0 #000, 0 6px 18px rgb(0 0 0 / 0.6);
-}
-
-/* En-tetes de tableaux facon infobulle du jeu */
+/* En-tetes de tableaux */
 table thead {
-  color: #b8954a;
-  font-size: 0.72rem;
+  color: var(--ui-text-dimmed);
+  font-size: 0.6875rem;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+}
+
+/* Zone de contenu : conteneur (pour les bannieres pleine largeur, cf. HomeHero) ; --gutter = son padding horizontal */
+.page-main {
+  container-type: inline-size;
+  --gutter: 1rem;
+}
+@media (min-width: 1024px) {
+  .page-main { --gutter: 2rem; }
 }

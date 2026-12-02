@@ -32,14 +32,14 @@ const remove = (id: number) => call(() => $fetch(`/api/bis/${id}`, { method: 'DE
     </div>
     <div v-if="canEdit" class="space-y-3">
       <ItemPicker placeholder="Ajouter un objet à la liste BiS" :exclude="entries.map(e => e.item.id)" @select="i => add(i.id)" @create="n => creating = n" />
-      <div v-if="creating !== null" class="rounded border border-[#3d2f1c] p-3">
+      <div v-if="creating !== null" class="rounded border border-default p-3">
         <NewItemForm :name="creating" @created="i => { creating = null; add(i.id) }" @cancel="creating = null" />
       </div>
     </div>
     <table v-if="entries.length" class="w-full text-sm">
       <thead class="text-left text-neutral-400"><tr><th class="py-1">Objet</th><th v-if="!compact">Emplacement</th><th v-if="!compact">Porté actuellement</th><th class="text-right">Gain</th><th>Priorité</th><th /></tr></thead>
       <tbody>
-        <tr v-for="e in sorted" :key="e.id" class="border-t border-[#3d2f1c]" :class="e.obtainedAt && 'opacity-50'">
+        <tr v-for="e in sorted" :key="e.id" class="border-t border-default" :class="e.obtainedAt && 'opacity-50'">
           <td class="py-1.5"><ItemName :id="e.item.id" :name="e.item.name" :quality="e.item.quality" :item-level="e.item.itemLevel" /><span v-if="e.item.source" class="block text-xs text-neutral-500">{{ e.item.source }}</span></td>
           <td v-if="!compact" class="text-neutral-400">{{ e.item.slot ? ITEM_SLOT_LABELS[e.item.slot] : '' }}</td>
           <td v-if="!compact" class="text-neutral-400">

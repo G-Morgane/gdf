@@ -12,7 +12,29 @@ export function useWow() {
   const classLabel = (c?: string | null) => (c ? CLASS_LABELS[c] ?? c : '?')
   const classColor = (c?: string | null) => (c ? CLASS_COLORS[c] ?? '#999' : '#999')
   const formatDate = (d?: string | Date | null) => d ? new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(d)) : ''
-  return { classLabel, classColor, formatDate }
+  return { classLabel, classColor, formatDate, timeAgo }
+}
+
+/** Duree ecoulee en clair : « il y a 3 heures », « hier », « il y a 2 semaines ». */
+export function timeAgo(d?: string | Date | null, now = Date.now()) {
+  if (!d) return ''
+  const rtf = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' })
+  const sec = Math.round((new Date(d).getTime() - now) / 1000)
+  const steps: Array<[Intl.RelativeTimeFormatUnit, number]> = [['second', 60], ['minute', 60], ['hour', 24], ['day', 7], ['week', 4.35], ['month', 12], ['year', Infinity]]
+  let value = sec
+  for (const [unit, size] of steps) {
+    if (Math.abs(value) < size) return unit === 'second' ? 'à l\'instant' : rtf.format(Math.round(value), unit)
+    value /= size
+  }
+  return ''
+}
+
+/** Origine d'un scan d'equipement (source des snapshots). */
+export const SCAN_SOURCE_LABELS: Record<string, string> = {
+  'addon': 'par son addon',
+  'addon-guild': 'reçu de l\'addon d\'un membre',
+  'inspect': 'par inspection en jeu',
+  'blizzard': 'via Battle.net'
 }
 
 /** Specialisations par classe (noms affiches, saisis tels quels en base). */

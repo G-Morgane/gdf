@@ -96,7 +96,20 @@ const slotEntries = computed(() => {
   return data.value!.bis.filter(b => ids.has(b.item.id))
 })
 
-const fmtSec = (s?: number | null) => s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+// Dernier scan du stuff (snapshot le plus recent) : date, origine et fraicheur
+const lastScan = computed(() => {
+  const s = data.value?.snapshots[0]
+  if (!s) return null
+  const days = (Date.now() - new Date(s.takenAt).getTime()) / 86_400_000
+  return {
+    at: s.takenAt,
+    ago: timeAgo(s.takenAt),
+    source: SCAN_SOURCE_LABELS[s.source] ?? s.source,
+    freshness: days < 2 ? 'fresh' : days < 7 ? 'ok' : 'stale'
+  }
+})
+
+const fmtSec =(s?: number | null) => s == null ? '' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-green-500' : 'text-red-500'
 </script>
 
@@ -117,7 +130,14 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       <span v-if="c.specName" class="text-neutral-300">{{ c.specName }}</span>
       <UBadge v-if="!c.isMain" color="neutral" variant="subtle">Reroll</UBadge>
       <span class="text-neutral-500">Niveau {{ c.level ?? '?' }}, {{ c.guildRank ?? 'rang inconnu' }}</span>
-      <span class="ml-auto text-sm text-neutral-500">Mis à jour {{ formatDate(c.updatedAt) }} ({{ c.source }})</span>
+      <span
+        class="scan-info ml-auto self-center" :class="`is-${lastScan?.freshness ?? 'never'}`"
+        :title="lastScan ? `Stuff scanné le ${formatDate(lastScan.at)}, ${lastScan.source}. Fiche mise à jour le ${formatDate(c.updatedAt)}.` : `Fiche mise à jour le ${formatDate(c.updatedAt)}.`"
+      >
+        <UIcon name="i-game-icons-magnifying-glass" class="size-4 shrink-0" />
+        <template v-if="lastScan">Dernier scan <b>{{ lastScan.ago }}</b> <span class="scan-source">{{ lastScan.source }}</span></template>
+        <template v-else>Stuff jamais scanné</template>
+      </span>
     </div>
 
     <div class="flex gap-1 border-b border-accented">
@@ -135,7 +155,12 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
     <div v-show="tab === 'apercu'" class="space-y-4">
       <div class="grid gap-4 xl:grid-cols-5">
         <UCard class="xl:col-span-3" :ui="{ body: 'p-0 sm:p-0' }">
-          <template #header><span>Équipement</span></template>
+          <template #header>
+            <div class="flex items-baseline justify-between gap-3">
+              <span>Équipement</span>
+              <span v-if="lastScan" class="font-sans text-xs font-normal text-neutral-400" :title="formatDate(lastScan.at)">scanné le {{ formatDate(lastScan.at) }}</span>
+            </div>
+          </template>
           <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel" />
         </UCard>
 
@@ -414,3 +439,26 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
     </div>
   </div>
 </template>
+
+<style scoped>
+/* Dernier scan du stuff : petite etiquette, couleur selon la fraicheur */
+.scan-info {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8125rem;
+  color: var(--ui-text-muted);
+  border: 1px solid var(--color-wood-600);
+  border-radius: 9999px;
+  background: rgb(0 0 0 / 0.25);
+}
+.scan-info b { color: var(--color-parchment); font-weight: 700; }
+.scan-source { color: var(--ui-text-dimmed); }
+.scan-info.is-fresh { border-color: rgb(120 190 90 / 0.55); }
+.scan-info.is-fresh :deep(svg), .scan-info.is-fresh .iconify { color: #8fd16a; }
+.scan-info.is-ok :deep(svg), .scan-info.is-ok .iconify { color: var(--color-gold-400); }
+.scan-info.is-stale, .scan-info.is-never { border-color: rgb(220 120 60 / 0.6); }
+.scan-info.is-stale :deep(svg), .scan-info.is-stale .iconify,
+.scan-info.is-never :deep(svg), .scan-info.is-never .iconify { color: #e8844a; }
+</style>

@@ -70,20 +70,32 @@ end
 
 -- ---------- equipement ----------
 -- Lit l'equipement d'une unite ('player', ou un joueur en cours d'inspection).
--- Renvoie aussi le nombre d'objets dont les infos ne sont pas encore en cache (GetItemInfo nil).
+-- Renvoie aussi le nombre d'objets pas encore en cache. A l'inspection, le jeu donne l'id de chaque objet
+-- (GetInventoryItemID) avant son lien, qui n'arrive qu'une fois l'objet en cache : un objet sans lien est
+-- garde avec son seul id (nom, niveau et stats completes a l'export par enrichEquipment) et compte comme manquant.
+local GetInventoryItemID = GetInventoryItemID
 local function readEquipment(unit)
   local equipment, total, count, missing = {}, 0, 0, 0
   for slot = 1, 19 do
-    local link = GetInventoryItemLink(unit, slot)
-    if link and slot ~= 4 and slot ~= 19 then
-      local itemName, _, quality = GetItemInfo(link)
-      if not itemName then missing = missing + 1 end
-      local itemId = tonumber(link:match('item:(%d+)'))
-      local ilvl = GetDetailedItemLevelInfo and GetDetailedItemLevelInfo(link) or select(4, GetItemInfo(link))
-      -- Stats brutes du jeu (cles ITEM_MOD_*_SHORT, RESISTANCE*_NAME), converties cote serveur
-      local stats = GetItemStats and GetItemStats(link) or nil
-      equipment[#equipment + 1] = { slot = SLOTS[slot], itemId = itemId or 0, name = itemName or link:match('%[(.-)%]') or '', itemLevel = ilvl, quality = quality, link = link, stats = stats }
-      if ilvl then total = total + ilvl; count = count + 1 end
+    if slot ~= 4 and slot ~= 19 then
+      local link = GetInventoryItemLink(unit, slot)
+      local itemId = link and tonumber(link:match('item:(%d+)')) or (GetInventoryItemID and GetInventoryItemID(unit, slot))
+      if itemId then
+        local itemName, quality, ilvl, stats
+        if link then
+          local _
+          itemName, _, quality = GetItemInfo(link)
+          ilvl = GetDetailedItemLevelInfo and GetDetailedItemLevelInfo(link) or select(4, GetItemInfo(link))
+          -- Stats brutes du jeu (cles ITEM_MOD_*_SHORT, RESISTANCE*_NAME), converties cote serveur
+          stats = GetItemStats and GetItemStats(link) or nil
+        else
+          local _
+          itemName, _, quality, ilvl = GetItemInfo(itemId)
+        end
+        if not link or not itemName then missing = missing + 1 end
+        equipment[#equipment + 1] = { slot = SLOTS[slot], itemId = itemId, name = itemName or (link and link:match('%[(.-)%]')) or '', itemLevel = ilvl, quality = quality, link = link, stats = stats }
+        if ilvl then total = total + ilvl; count = count + 1 end
+      end
     end
   end
   return equipment, count > 0 and total / count or nil, missing
@@ -334,7 +346,10 @@ end
 local PREFIX = 'FGE1'
 local INSPECT_INTERVAL = 2
 local INSPECT_REFRESH = 30 * 60
-local INSPECT_TIMEOUT = 5
+local INSPECT_PARTIAL_REFRESH = 2 * 60 -- stuff incomplet (objets pas en cache) : on reinspecte vite
+local INSPECT_RETRIES = 5 -- relectures espacees de INSPECT_RETRY_DELAY en attendant le cache
+local INSPECT_RETRY_DELAY = 0.7
+local INSPECT_TIMEOUT = 10
 local SEND_INTERVAL = 1.2 -- le jeu limite les messages d'addon a environ un par seconde
 local CHUNK = 230
 local REPLY_COOLDOWN = 5 * 60
@@ -503,7 +518,8 @@ local function canInspectNow(unit)
   if not CanInspect(unit) or not CheckInteractDistance(unit, 1) then return false end
   local key = unitKey(unit)
   local prev = key and ForeverGuildExportDB.members[key]
-  return key ~= nil and not (prev and now() - (prev.exportedAt or 0) < INSPECT_REFRESH)
+  local refresh = prev and prev.partial and INSPECT_PARTIAL_REFRESH or INSPECT_REFRESH
+  return key ~= nil and not (prev and now() - (prev.exportedAt or 0) < refresh)
 end
 
 local function finishInspect()
@@ -515,10 +531,15 @@ local function storeInspect()
   local unit = pending.unit
   if UnitGUID(unit) ~= pending.guid then return finishInspect() end
   local equipment, avg, missing = readEquipment(unit)
-  -- Objets pas encore en cache : on laisse une seconde au client pour les charger
-  if missing > 0 and not pending.retried then
-    pending.retried = true
-    C_Timer.After(1, function() if pending then storeInspect() end end)
+  -- Objets pas encore en cache : le client les charge petit a petit, on relit plusieurs fois
+  pending.tries = (pending.tries or 0) + 1
+  if missing > 0 and pending.tries <= INSPECT_RETRIES then
+    -- Demande le chargement des objets connus par leur seul id
+    if C_Item.RequestLoadItemDataByID then
+      for _, e in ipairs(equipment) do if not e.link then pcall(C_Item.RequestLoadItemDataByID, e.itemId) end end
+    end
+    local guid = pending.guid
+    C_Timer.After(INSPECT_RETRY_DELAY, function() if pending and pending.guid == guid then storeInspect() end end)
     return
   end
   if #equipment > 0 then
@@ -527,6 +548,8 @@ local function storeInspect()
     local _, classFile = UnitClass(unit)
     local _, raceFile = UnitRace(unit)
     m.className, m.race, m.level, m.equipment, m.averageItemLevel, m.exportedAt = classFile, raceFile, UnitLevel(unit), equipment, avg, now()
+    -- Toujours des objets sans lien : on garde ce qu'on a et on repassera plus tot
+    m.partial = missing > 0 or nil
     local talents = readTalents(true)
     if #talents > 0 then m.talents = talents end
     m.spec = readSpec(unit) or m.spec

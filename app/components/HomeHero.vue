@@ -129,12 +129,12 @@ const signStyleBox = computed(() => {
   const k = box.width / ART.w
   return { left: `${Math.max(SIGN.x * k, 12 - box.left)}px`, top: `${SIGN.y * k}px`, width: `${SIGN.w * k}px` }
 })
-// Pancarte du prochain raid, pendue a la voute entre la carte des donjons et le tonneau (px de l'illustration)
-const NOTICE = { x: 1350, y: 190, w: 290, depth: 6 }
+// Affiche du prochain raid, clouee au mur entre la carte des donjons et le tonneau, a hauteur de la carte
+const NOTICE = { x: 1352, y: 330, w: 286, depth: 4 }
 const noticePlaneStyle = computed(() => planeStyle({ id: 'pancarte', depth: NOTICE.depth, scale: 1.01, objects: [] }))
-// Toit en bardeaux (2000 x 155) : quand une bande apparait au-dessus de la taverne, il la ferme sur toute la largeur,
+// Toit en bardeaux (2000 x 502, plusieurs rangs pour les grandes bandes) : quand une bande apparait au-dessus de la taverne, il la ferme sur toute la largeur,
 // son bord bas deborde un peu sur le haut de la salle (avant-toit). Les chaines de l'enseigne passent dessous.
-const ROOF = { w: 2000, h: 155, overlap: 0.3 }
+const ROOF = { w: 2000, h: 502, overlap: 0.08 }
 const roofStyle = computed(() => {
   const el = root.value
   if (!box.width || !el || box.top <= 2) return null
@@ -178,9 +178,9 @@ const glareStyle = computed(() => ({
         <img v-else :src="o.src" alt="" draggable="false" class="decor absolute select-none" :class="`is-${o.id}`" :style="objectStyle(o)">
       </template>
     </div>
-    <!-- Pancarte du prochain raid, au mur entre la carte et le tonneau -->
+    <!-- Affiche du prochain raid, au mur entre la carte et le tonneau -->
     <div v-if="raids" class="plane absolute" :style="noticePlaneStyle">
-      <RaidNotice :raids="raids" still class="notice-anchor absolute" :style="{ left: pct(NOTICE.x, ART.w), top: pct(NOTICE.y, ART.h), width: pct(NOTICE.w, ART.w) }" />
+      <RaidNotice :raids="raids" class="notice-anchor absolute" :style="{ left: pct(NOTICE.x, ART.w), top: pct(NOTICE.y, ART.h), width: pct(NOTICE.w, ART.w) }" />
     </div>
     <!-- Enseigne suspendue en haut a gauche, entre la salle et la tablee -->
     <div class="plane absolute" :style="signPlaneStyle">
@@ -241,21 +241,10 @@ const glareStyle = computed(() => ({
 /* ---- Enseigne ---- */
 .sign-anchor { margin: 0; }
 .notice-anchor { pointer-events: auto; }
-/* Pancarte fondue dans le mur : toute la pancarte (texte compris) prise dans la penombre chaude,
-   ombre courte et serree (accrochee contre le mur), plus sombre en haut et a droite (loin du feu) */
+/* Plaque clouee au mur, a hauteur de la carte : a peine assombrie (meme ton que la carte), ombre courte */
 .notice-anchor :deep(.notice) { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
-.notice-anchor :deep(.notice-img) { filter: sepia(0.6) saturate(1.2) brightness(0.62) contrast(0.95); }
-.notice-anchor :deep(.notice-plaque) { color: #cdb48a; }
-.notice-anchor :deep(.notice-paper) { opacity: 0.85; }
-.notice-anchor :deep(.notice)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(200deg, rgb(25 12 6 / 0.45), transparent 55%), radial-gradient(ellipse at 20% 90%, rgb(255 150 70 / 0.12), transparent 60%);
-  -webkit-mask: url('/accueil/pancarte.webp') center / 100% 100% no-repeat;
-  mask: url('/accueil/pancarte.webp') center / 100% 100% no-repeat;
-  pointer-events: none;
-}
+.notice-anchor :deep(.notice-img) { filter: brightness(0.9); }
+.notice-anchor :deep(.notice:hover .notice-title) { text-decoration: underline; }
 .sign {
   position: relative;
   display: block;

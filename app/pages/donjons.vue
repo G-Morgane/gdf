@@ -90,13 +90,25 @@ const ROLE_ORDER: Record<string, number> = { Tank: 0, Healer: 1, Melee: 2, Range
                     <template v-else>{{ part.text }}</template>
                   </template>
                 </p>
-                <p class="dg-items">
-                  <template v-for="(it, k) in e.items" :key="it.id">
-                    <template v-if="k">, </template>
-                    <UIcon v-if="it.inList" name="i-lucide-star" class="dg-star" title="Dans sa liste BiS" />
-                    <span :style="{ color: QUALITY_INK(it.quality) }">{{ it.name }}</span><span v-if="it.boss" class="dg-boss"> ({{ it.boss }})</span>
-                  </template>
-                </p>
+                <div class="dg-items">
+                  <UPopover
+                    v-for="it in e.items" :key="it.id" mode="hover" :open-delay="80" :close-delay="60"
+                    :content="{ side: 'top', sideOffset: 6, collisionPadding: 12 }" :ui="{ content: 'bg-transparent ring-0 shadow-none p-0' }"
+                  >
+                    <NuxtLink :to="`/items/${it.id}`" class="dg-icon" :style="{ '--q': QUALITY_COLORS[it.quality ?? 4] ?? QUALITY_COLORS[4] }" :aria-label="it.name">
+                      <img v-if="it.icon" :src="itemIconUrl(it.icon, 'medium')" alt="" loading="lazy" draggable="false">
+                      <UIcon v-else name="i-game-icons-swap-bag" class="size-5" />
+                      <UIcon v-if="it.inList" name="i-lucide-star" class="dg-star" />
+                    </NuxtLink>
+                    <template #content>
+                      <ItemTooltip
+                        :name="it.name" :item-level="it.itemLevel" :quality="it.quality" :slot-label="ITEM_SLOT_LABELS[it.slot ?? ''] ?? ''"
+                        :binding="it.binding" :stats="it.stats" :source="it.boss" :item-id="it.wowItemId"
+                        :header="it.inList ? 'Dans sa liste BiS' : 'Guide Wowhead de sa spé'" :header-tone="it.inList ? 'gold' : 'neutral'"
+                      />
+                    </template>
+                  </UPopover>
+                </div>
               </div>
               <RoleIcon v-if="e.role in ROLE_LABELS" :role="e.role" :size="20" />
             </li>
@@ -185,8 +197,25 @@ const ROLE_ORDER: Record<string, number> = { Tank: 0, Healer: 1, Melee: 2, Range
 .dg-name { font-family: 'Almendra', 'Alegreya', Georgia, serif; font-weight: 700; color: color-mix(in srgb, var(--class) 55%, #2a1206); }
 .dg-name:hover { text-decoration: underline; }
 .dg-item { font-weight: 700; }
-.dg-items { margin-top: 0.15rem; font-family: 'Alegreya', Georgia, serif; font-size: 0.82rem; font-weight: 600; }
-.dg-star { width: 0.8rem; height: 0.8rem; margin-right: 0.15rem; vertical-align: -1px; color: #b8860b; }
+.dg-items { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.35rem; }
+/* Petite case d'objet bordee de la couleur de qualite, comme dans le sac */
+.dg-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--q);
+  border-radius: 0.25rem;
+  background: #1a1410;
+  color: var(--q);
+  box-shadow: 0 1px 3px rgb(60 30 10 / 0.45);
+  transition: transform 0.12s;
+}
+.dg-icon:hover { transform: translateY(-1px); }
+.dg-icon img { width: 100%; height: 100%; border-radius: 1px; object-fit: cover; filter: url(#gouache) saturate(1.15) contrast(0.92) brightness(1.04) sepia(0.08); }
+.dg-star { position: absolute; top: -0.4rem; right: -0.4rem; width: 0.8rem; height: 0.8rem; color: #e0a92a; filter: drop-shadow(0 0 1px #2a1206); }
 .dg-boss { font-weight: 400; font-style: italic; color: #6a4426; }
 .dg-group { display: grid; gap: 0.3rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); margin-top: 0.5rem; }
 .dg-group li { display: flex; align-items: center; gap: 0.5rem; }

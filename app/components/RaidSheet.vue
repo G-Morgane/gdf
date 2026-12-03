@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { BuffStatus } from '~/utils/raidBuffs'
 /**
  * Feuille de raid facon parchemin cloue dans un cadre en bois : titre, date, lien Discord, totaux par role,
  * groupes de 5 (avatar, nom, icone de role, places libres), puis reserve et incertains deplies, absents replies.
@@ -90,11 +89,6 @@ const shownGroups = computed(() => {
 
 // Buffs et affaiblissements apportes par les joueurs places dans les groupes
 const buffs = computed(() => raidBuffs(props.groups))
-const buffTitle = (b: BuffStatus) => {
-  const who = b.providers.length ? `Apporté par ${b.providers.join(', ')}` : 'Personne pour l\'apporter'
-  const gaps = b.missingGroups.length ? `. Manque dans : groupe${b.missingGroups.length > 1 ? 's' : ''} ${b.missingGroups.join(', ')}` : ''
-  return `${b.def.label} (${b.def.hint}). ${who}${gaps}`
-}
 const buffKinds = computed(() => [
   { label: 'Buffs', items: buffs.value.filter(b => b.def.kind === 'buff') },
   { label: 'Affaiblissements', items: buffs.value.filter(b => b.def.kind === 'debuff') }
@@ -187,13 +181,22 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
       </div>
       <div v-for="k in buffKinds" :key="k.label" class="buff-row">
         <span class="buff-kind">{{ k.label }}</span>
-        <span
-          v-for="b in k.items" :key="b.def.key" class="buff" :title="buffTitle(b)"
-          :class="b.have >= b.of && b.of ? 'is-ok' : b.have ? 'is-part' : 'is-off'"
+        <UPopover
+          v-for="b in k.items" :key="b.def.key" mode="hover" :open-delay="100" :close-delay="60"
+          :content="{ side: 'top', sideOffset: 6, collisionPadding: 12 }" :ui="{ content: 'bg-transparent ring-0 shadow-none p-0' }"
         >
-          <UIcon :name="b.def.icon" class="buff-icon" />{{ b.def.label }}
-          <b v-if="b.of > 1">{{ b.have }}/{{ b.of }}</b>
-        </span>
+          <span class="buff" tabindex="0" :class="b.have >= b.of && b.of ? 'is-ok' : b.have ? 'is-part' : 'is-off'">
+            <UIcon :name="b.def.icon" class="buff-icon" />{{ b.def.label }}
+            <b v-if="b.of > 1">{{ b.have }}/{{ b.of }}</b>
+          </span>
+          <template #content>
+            <div class="buff-tip">
+              <p class="buff-tip-title"><UIcon :name="b.def.icon" class="size-4" />{{ b.def.label }}</p>
+              <p class="buff-tip-effect">{{ b.def.effect }}</p>
+              <p v-for="(line, i) in buffExplain(b)" :key="i">{{ line }}</p>
+            </div>
+          </template>
+        </UPopover>
       </div>
 
       <!-- Deposer ici retire un joueur des groupes -->
@@ -302,6 +305,22 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
   font-weight: 700;
   cursor: help;
 }
+.buff:focus-visible { outline: 2px solid currentColor; outline-offset: 1px; }
+.buff-tip {
+  max-width: 19rem;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #8a6a3a;
+  border-radius: 0.375rem;
+  background: #f3e3c3;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: 0.85rem;
+  line-height: 1.35;
+  color: #3a1f0f;
+}
+.buff-tip p + p { margin-top: 0.3rem; }
+.buff-tip-title { display: flex; align-items: center; gap: 0.35rem; font-weight: 800; color: #5a1d0e; }
+.buff-tip-effect { font-style: italic; color: #6a4426; }
 .buff b { font-variant-numeric: tabular-nums; }
 .buff-icon { width: 1.05rem; height: 1.05rem; }
 .buff.is-ok { color: #2f5a14; background: rgb(60 110 30 / 0.1); }

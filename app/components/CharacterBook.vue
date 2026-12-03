@@ -1,0 +1,370 @@
+<script setup lang="ts">
+import type { EquipmentItem } from '~~/server/db/schema'
+
+/**
+ * Fiche perso en livre ouvert pose sur une table de la taverne (public/fiche/table.webp et livre.webp, 1586 x 992,
+ * meme cadrage). Page gauche : nom, equipement autour du personnage, armes en bas. Page droite : niveau d'objet,
+ * metiers, derniers logs de raid, evolution du niveau d'objet et dernier butin.
+ * Tout est place en coordonnees de l'image (pct) et les textes sont en cqw (largeur du livre), avec un plancher
+ * de lisibilite : la fiche garde ses proportions a toutes les tailles.
+ */
+interface Profession { id: number, name: string, skillLineId: number | null, skill: number, maxSkill: number }
+interface Fight { reportCode: string, title: string | null, startAt: string | null, encounterName: string | null, kill: boolean | null }
+interface Snapshot { id: number, takenAt: string, averageItemLevel: number | null }
+interface Award { id: number, awardedAt: string, item: { id: number, name: string, quality: number | null } }
+const props = defineProps<{
+  equipment: EquipmentItem[]
+  name: string
+  className?: string | null
+  race?: string | null
+  avatar?: string | null
+  level?: number | null
+  averageItemLevel?: number | null
+  professions: Profession[]
+  fights: Fight[]
+  snapshots: Snapshot[]
+  awards: Award[]
+}>()
+
+const ART = { w: 1586, h: 992 }
+const pct = (v: number, total: number) => `${(v / total) * 100}%`
+const at = (x: number, y: number, w?: number, h?: number) => ({
+  left: pct(x, ART.w), top: pct(y, ART.h), ...(w != null && { width: pct(w, ART.w) }), ...(h != null && { height: pct(h, ART.h) })
+})
+
+const { classLabel, classColor } = useWow()
+const accent = computed(() => classColor(props.className))
+/** Decor de classe sous le personnage (lavis a bords fondus, multiplie sur le papier) */
+const backdrop = computed(() => props.className ? `/fiche/fonds/${props.className.toLowerCase()}.webp` : null)
+const figure = computed(() => fullAvatarUrl(characterAvatar({ name: props.name, avatar: props.avatar, className: props.className, race: props.race })))
+const RACES: Record<string, string> = {
+  Human: 'Humain', Dwarf: 'Nain', NightElf: 'Elfe de la nuit', Gnome: 'Gnome', Orc: 'Orc', Undead: 'Mort-vivant', Tauren: 'Tauren', Troll: 'Troll'
+}
+const subtitle = computed(() => [props.className && classLabel(props.className), props.race && (RACES[props.race] ?? props.race), `Niveau ${props.level ?? '?'}`].filter(Boolean).join(' · '))
+
+// ---- Equipement : deux colonnes de 8 cases autour du personnage, armes en bas ----
+const SLOTS: Record<string, { label: string, icon: string }> = {
+  HEAD: { label: 'Tête', icon: 'i-game-icons-visored-helm' },
+  NECK: { label: 'Cou', icon: 'i-game-icons-gem-necklace' },
+  SHOULDER: { label: 'Épaules', icon: 'i-game-icons-shoulder-armor' },
+  BACK: { label: 'Dos', icon: 'i-game-icons-cape' },
+  CHEST: { label: 'Torse', icon: 'i-game-icons-chest-armor' },
+  SHIRT: { label: 'Chemise', icon: 'i-game-icons-shirt' },
+  TABARD: { label: 'Tabard', icon: 'i-game-icons-flying-flag' },
+  WRIST: { label: 'Poignets', icon: 'i-game-icons-bracer' },
+  HANDS: { label: 'Mains', icon: 'i-game-icons-gauntlet' },
+  WAIST: { label: 'Taille', icon: 'i-game-icons-belt' },
+  LEGS: { label: 'Jambes', icon: 'i-game-icons-leg-armor' },
+  FEET: { label: 'Pieds', icon: 'i-game-icons-boots' },
+  FINGER_1: { label: 'Doigt', icon: 'i-game-icons-ring' },
+  FINGER_2: { label: 'Doigt', icon: 'i-game-icons-ring' },
+  TRINKET_1: { label: 'Bijou', icon: 'i-game-icons-emerald' },
+  TRINKET_2: { label: 'Bijou', icon: 'i-game-icons-crystal-ball' },
+  MAIN_HAND: { label: 'Main droite', icon: 'i-game-icons-broadsword' },
+  OFF_HAND: { label: 'Main gauche', icon: 'i-game-icons-round-shield' },
+  RANGED: { label: 'À distance', icon: 'i-game-icons-pocket-bow' }
+}
+const COLUMNS = [
+  { x: 167, side: 'right' as const, slots: ['HEAD', 'NECK', 'SHOULDER', 'BACK', 'CHEST', 'SHIRT', 'TABARD', 'WRIST'] },
+  { x: 667, side: 'left' as const, slots: ['HANDS', 'WAIST', 'LEGS', 'FEET', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2'] }
+]
+const SLOT = { size: 82, top: 208, step: 80.5 }
+const WEAPONS = { slots: ['MAIN_HAND', 'OFF_HAND', 'RANGED'], x: [310, 415, 520], y: 815, size: 88 }
+// Couleurs de qualite du jeu : mediocre, commun, inhabituel, rare, epique, legendaire
+const QUALITY = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000']
+const bySlot = computed(() => Object.fromEntries(props.equipment.map(i => [i.slot, i])))
+const lastAward = computed(() => props.awards[0] ?? null)
+// Vraies icones des objets (Wowhead) : equipement et dernier butin
+const itemIds = computed(() => [...new Set([...props.equipment.map(i => i.itemId), lastAward.value?.item.id ?? 0].filter(id => id > 0))].sort((a, b) => a - b).join(','))
+const { data: icons } = useLazyFetch('/api/items/icons', { query: { ids: itemIds }, server: false, immediate: !!itemIds.value, default: () => ({}) as Record<number, string | null> })
+const iconOf = (id?: number) => {
+  const icon = id ? icons.value?.[id] : null
+  return icon ? itemIconUrl(icon) : undefined
+}
+const qualityColor = (i?: EquipmentItem) => i ? QUALITY[i.quality ?? 1] ?? QUALITY[1] : undefined
+
+// ---- Metiers (icones public/fiche/metiers, par identifiant de competence du jeu, sinon par nom) ----
+const PROFESSION_ICONS: Record<number, string> = {
+  171: 'alchimie', 164: 'forge', 333: 'enchantement', 202: 'ingenierie', 165: 'cuir', 197: 'couture',
+  182: 'herboristerie', 186: 'minage', 393: 'depecage', 185: 'cuisine', 129: 'secourisme', 356: 'peche'
+}
+const PROFESSION_BY_NAME: Record<string, number> = {
+  'Alchimie': 171, 'Forge': 164, 'Enchantement': 333, 'Ingénierie': 202, 'Travail du cuir': 165, 'Couture': 197,
+  'Herboristerie': 182, 'Minage': 186, 'Dépeçage': 393, 'Cuisine': 185, 'Secourisme': 129, 'Pêche': 356
+}
+const SECONDARY = new Set([185, 129, 356])
+const skillLine = (p: Profession) => p.skillLineId ?? PROFESSION_BY_NAME[p.name] ?? 0
+const professionIcon = (p: Profession) => PROFESSION_ICONS[skillLine(p)] ? `/fiche/metiers/${PROFESSION_ICONS[skillLine(p)]}.webp` : null
+// Principaux d'abord, puis secondaires ; quatre lignes au plus
+const professionList = computed(() => [...props.professions].sort((a, b) => Number(SECONDARY.has(skillLine(a))) - Number(SECONDARY.has(skillLine(b)))).slice(0, 4))
+
+// ---- Derniers logs de raid : boss tues sur boss tentes, par rapport ----
+const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+const raids = computed(() => {
+  const out: Array<{ code: string, title: string | null, startAt: string | null, kills: Set<string>, bosses: Set<string> }> = []
+  for (const f of props.fights) {
+    let r = out.find(x => x.code === f.reportCode)
+    if (!r) out.push(r = { code: f.reportCode, title: f.title, startAt: f.startAt, kills: new Set(), bosses: new Set() })
+    if (!f.encounterName) continue
+    r.bosses.add(f.encounterName)
+    if (f.kill) r.kills.add(f.encounterName)
+  }
+  return out.slice(0, 2)
+})
+
+// ---- Evolution du niveau d'objet : un point par jour (dernier releve), six au plus, en escalier ----
+const CHART = { w: 540, h: 150, pad: 18 }
+const evolution = computed(() => {
+  const byDay = new Map<string, { at: Date, ilvl: number }>()
+  for (const s of [...props.snapshots].reverse()) {
+    if (!s.averageItemLevel) continue
+    const at = new Date(s.takenAt)
+    byDay.set(at.toDateString(), { at, ilvl: Math.round(s.averageItemLevel) })
+  }
+  return [...byDay.values()].slice(-6)
+})
+const chart = computed(() => {
+  const pts = evolution.value
+  if (pts.length < 2) return null
+  const min = Math.min(...pts.map(p => p.ilvl)) - 3
+  const max = Math.max(...pts.map(p => p.ilvl)) + 2
+  const x = (i: number) => CHART.pad + i * (CHART.w - 2 * CHART.pad) / (pts.length - 1)
+  const y = (v: number) => CHART.h - (v - min) / (max - min || 1) * (CHART.h - 30)
+  const points = pts.map((p, i) => ({ x: x(i), y: y(p.ilvl), ilvl: p.ilvl, label: dayFmt.format(p.at) }))
+  // Escalier : la marche tombe a mi-chemin entre deux releves
+  const line = `M ${points[0]!.x} ${points[0]!.y}` + points.slice(1).map((p, i) => {
+    const mid = (points[i]!.x + p.x) / 2
+    return ` H ${mid} V ${p.y} H ${p.x}`
+  }).join('')
+  const area = `${line} V ${CHART.h} H ${points[0]!.x} Z`
+  return { points, line, area }
+})
+</script>
+
+<template>
+  <div class="book">
+    <img src="/fiche/livre.webp" alt="" aria-hidden="true" class="book-img" draggable="false">
+
+    <!-- ===== Page gauche ===== -->
+    <header class="absolute book-head" :style="at(170, 82, 580)">
+      <h2 class="book-name"><UIcon name="i-game-icons-sprout" class="book-name-icon" />{{ name }}</h2>
+      <p class="book-sub">{{ subtitle }}</p>
+    </header>
+
+    <img v-if="backdrop" :src="backdrop" alt="" aria-hidden="true" draggable="false" class="absolute book-backdrop" :style="at(180, 140, 560, 790)">
+    <div class="absolute book-figure" :style="at(262, 200, 396, 600)">
+      <img :src="figure" alt="" aria-hidden="true" draggable="false">
+    </div>
+
+    <template v-for="col in COLUMNS" :key="col.x">
+      <div v-for="(slot, i) in col.slots" :key="slot" class="absolute book-slot" :style="at(col.x, SLOT.top + i * SLOT.step, SLOT.size, SLOT.size)">
+        <PaperdollSlot
+          :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
+          :color="qualityColor(bySlot[slot])" :tooltip-side="col.side"
+        />
+      </div>
+    </template>
+    <div v-for="(slot, i) in WEAPONS.slots" :key="slot" class="absolute book-slot" :style="at(WEAPONS.x[i]!, WEAPONS.y, WEAPONS.size, WEAPONS.size)">
+      <PaperdollSlot
+        :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
+        :color="qualityColor(bySlot[slot])" tooltip-side="top"
+      />
+    </div>
+    <p v-if="!equipment.length" class="absolute book-empty" :style="at(262, 780, 396)">Pas d'équipement importé.</p>
+
+    <!-- ===== Page droite ===== -->
+    <section class="absolute" :style="at(885, 95, 260, 170)">
+      <h3 class="book-title">Niveau d'objet</h3>
+      <p class="book-ilvl">
+        <UIcon name="i-game-icons-olive" class="book-laurel" />
+        <span>{{ averageItemLevel ? Math.round(averageItemLevel) : '?' }}</span>
+        <UIcon name="i-game-icons-olive" class="book-laurel is-flipped" />
+      </p>
+    </section>
+    <span class="absolute book-divider" :style="at(1162, 108, 2, 140)" />
+    <section class="absolute" :style="at(1190, 95, 260, 170)">
+      <h3 class="book-title">Métiers</h3>
+      <ul v-if="professionList.length" class="book-profs">
+        <li v-for="p in professionList" :key="p.id">
+          <img v-if="professionIcon(p)" :src="professionIcon(p)!" alt="" draggable="false">
+          <span class="book-prof-name">{{ p.name }}</span>
+          <span class="book-prof-skill">{{ p.skill }} / {{ p.maxSkill }}</span>
+        </li>
+      </ul>
+      <p v-else class="book-muted">Pas de métier importé.</p>
+    </section>
+
+    <section class="absolute" :style="at(885, 270, 560, 175)">
+      <h3 class="book-title">Derniers logs de raid</h3>
+      <table v-if="raids.length" class="book-raids">
+        <tbody>
+          <tr v-for="r in raids" :key="r.code">
+            <td><NuxtLink :to="`/logs/${r.code}`">{{ r.title }}</NuxtLink></td>
+            <td class="book-raid-date">{{ r.startAt ? dayFmt.format(new Date(r.startAt)) : '' }}</td>
+            <td class="book-raid-kills">{{ r.bosses.size ? `${r.kills.size} / ${r.bosses.size}` : '' }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <p v-else class="book-muted">Aucun raid loggé pour l'instant.</p>
+    </section>
+
+    <section class="absolute" :style="at(885, 455, 560, 280)">
+      <h3 class="book-title">Évolution de l'équipement</h3>
+      <svg v-if="chart" class="book-chart" :viewBox="`0 -24 ${CHART.w} ${CHART.h + 54}`" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="2" :y1="-10" x2="2" :y2="CHART.h" class="axis" />
+        <line x1="2" :y1="CHART.h" :x2="CHART.w" :y2="CHART.h" class="axis" />
+        <path :d="chart.area" class="area" />
+        <path :d="chart.line" class="line" />
+        <g v-for="p in chart.points" :key="p.x">
+          <circle :cx="p.x" :cy="p.y" r="7" class="dot" />
+          <text :x="p.x" :y="p.y - 14" text-anchor="middle" class="value">{{ p.ilvl }}</text>
+          <text :x="p.x" :y="CHART.h + 26" text-anchor="middle" class="label">{{ p.label }}</text>
+        </g>
+      </svg>
+      <p v-else class="book-muted">{{ evolution.length ? `Un seul relevé pour l'instant (${evolution[0]!.ilvl}).` : 'Pas encore de relevé.' }}</p>
+    </section>
+
+    <section class="absolute book-loot" :style="at(895, 765, 550, 125)">
+      <div class="book-loot-icon">
+        <img v-if="lastAward && iconOf(lastAward.item.id)" :src="iconOf(lastAward.item.id)" alt="" draggable="false">
+        <UIcon v-else name="i-game-icons-chest" />
+      </div>
+      <div class="min-w-0">
+        <h3 class="book-title">Dernier butin</h3>
+        <p v-if="lastAward" class="book-loot-name">{{ lastAward.item.name }}</p>
+        <p v-else class="book-muted">Rien reçu pour l'instant.</p>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.book {
+  position: relative;
+  aspect-ratio: 1586 / 992;
+  container-type: inline-size;
+  color: #3a2212;
+  background: url('/fiche/table.webp') center / cover no-repeat;
+  border-radius: 0.5rem;
+  overflow: hidden;
+}
+.book-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* Titres a l'encre brune, souligne d'un trait rouge sombre */
+.book-title {
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: max(2.05cqw, 13px);
+  font-weight: 800;
+  line-height: 1.15;
+  padding-bottom: 0.35cqw;
+  border-bottom: max(0.2cqw, 2px) solid #8b2a22;
+  margin-bottom: 0.6cqw;
+}
+.book-muted { font-family: 'Alegreya', Georgia, serif; font-size: max(1.3cqw, 11px); font-style: italic; color: #6a4a2a; }
+
+.book-head { text-align: center; padding-bottom: 0.6cqw; border-bottom: max(0.15cqw, 1.5px) solid #8b2a22; }
+.book-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6cqw;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: max(3.2cqw, 20px);
+  font-weight: 800;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+.book-name-icon { width: 3cqw; height: 3cqw; color: #8b2a22; flex-shrink: 0; }
+.book-sub { margin-top: 0.3cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.6cqw, 11px); font-weight: 600; color: #4a2a14; }
+
+/* Personnage sur un lavis de sa classe, fondu dans le papier (multiply : le blanc disparait) */
+.book-backdrop {
+  object-fit: contain;
+  mix-blend-mode: multiply;
+  opacity: 0.6;
+  user-select: none;
+  pointer-events: none;
+}
+.book-figure img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  filter: sepia(0.15) saturate(0.95) drop-shadow(0 0.4cqw 0.5cqw rgb(60 30 10 / 0.25));
+  user-select: none;
+}
+.book-empty { text-align: center; font-size: max(1.2cqw, 10px); font-style: italic; color: #6a4a2a; }
+
+/* Cases d'equipement : cadres de cuir sombre a liseré dore */
+.book-slot > div, .book-slot :deep(.slot) { width: 100%; height: 100%; }
+.book-slot :deep(.slot) {
+  border-radius: 0.35cqw;
+  background: linear-gradient(145deg, #6b3424, #3c1c12);
+  box-shadow: inset 0 0 0.6cqw rgb(0 0 0 / 0.6), 0 0.15cqw 0.3cqw rgb(60 30 10 / 0.35);
+}
+.book-slot :deep(.slot-empty) { border: max(0.15cqw, 1.5px) solid #b8873e; }
+/* Icones Wowhead (56 px) agrandies dans des cases de 60 a 70 px : sans le filtre gouache (flou et tremble
+   de pinceau), elles restent nettes ; juste un peu de contraste */
+.book-slot :deep(.slot-image) { filter: contrast(1.06) saturate(1.05); }
+.book-slot :deep(.slot > .iconify) { width: 60%; height: 60%; color: #d9b67a !important; }
+
+/* Page droite */
+.book-ilvl {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6cqw;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: max(4.6cqw, 28px);
+  font-weight: 800;
+  line-height: 1;
+  color: #3a2212;
+}
+.book-laurel { width: 2.6cqw; height: 2.6cqw; color: #b8873e; }
+.book-laurel.is-flipped { transform: scaleX(-1); }
+.book-divider { background: rgb(139 42 34 / 0.45); }
+.book-profs { display: flex; flex-direction: column; gap: 0.5cqw; }
+.book-profs li { display: flex; align-items: center; gap: 0.6cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.3cqw, 11px); }
+.book-profs img { width: 2.4cqw; height: 2.4cqw; flex-shrink: 0; }
+.book-prof-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.book-prof-skill { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.book-raids { width: 100%; border-collapse: collapse; font-family: 'Alegreya', Georgia, serif; font-size: max(1.45cqw, 11px); }
+.book-raids td { padding: 0.55cqw 0.4cqw; border-bottom: 1px solid rgb(90 55 25 / 0.3); }
+.book-raids a { font-weight: 700; color: #3a2212; }
+.book-raids a:hover { text-decoration: underline; }
+.book-raid-date { text-align: center; white-space: nowrap; }
+.book-raid-kills { text-align: right; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.book-chart { width: 100%; height: 78%; overflow: visible; }
+.book-chart .axis { stroke: #3a2212; stroke-width: 2; }
+.book-chart .area { fill: rgb(139 42 34 / 0.12); }
+.book-chart .line { fill: none; stroke: #8b2a22; stroke-width: 3.5; }
+.book-chart .dot { fill: #a3271c; stroke: #f1dcb4; stroke-width: 2; }
+.book-chart .value { font: 800 24px 'Alegreya', Georgia, serif; fill: #3a2212; }
+.book-chart .label { font: 500 20px 'Alegreya', Georgia, serif; fill: #3a2212; }
+
+.book-loot { display: flex; align-items: center; gap: 1.4cqw; }
+.book-loot-icon {
+  flex-shrink: 0;
+  width: 7.2cqw;
+  height: 7.2cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: max(0.15cqw, 1.5px) solid #b8873e;
+  border-radius: 0.35cqw;
+  background: linear-gradient(145deg, #6b3424, #3c1c12);
+  overflow: hidden;
+}
+.book-loot-icon img { width: 100%; height: 100%; object-fit: cover; }
+.book-loot-icon :deep(.iconify) { width: 60%; height: 60%; color: #d9b67a; }
+.book-loot-name { font-family: 'Alegreya', Georgia, serif; font-size: max(1.6cqw, 12px); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>

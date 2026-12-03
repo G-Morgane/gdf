@@ -152,13 +152,13 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
     </div>
 
     <!-- Apercu : equipement, metiers, resultats -->
-    <!-- @container : le meuble s'affiche des que la fiche a 700 px de large (textes en cqw, avec un plancher de lisibilite) -->
+    <!-- @container : le livre s'affiche des que la fiche a 700 px de large (textes en cqw, avec un plancher de lisibilite) -->
     <div v-show="tab === 'apercu'" class="@container space-y-4">
-      <!-- Assez de place : meuble peint de la classe -->
-      <CharacterBoard
+      <!-- Assez de place : livre ouvert sur une table de la taverne -->
+      <CharacterBook
         class="hidden @min-[700px]:block"
         :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
-        :professions="data.professions" :performances="perfs" :last-raid-rank="data.lastRaidRank" :snapshots="data.snapshots"
+        :professions="data.professions" :fights="data.recentFights" :snapshots="data.snapshots" :awards="data.awards"
       />
       <!-- Sinon : fenetre de personnage et cartes -->
       <div class="grid gap-4 @min-[700px]:hidden">
@@ -223,7 +223,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         </div>
       </div>
 
-      <!-- Avec le meuble : le parchemin ne montre que le dernier raid, l'historique complet vient ici -->
+      <!-- Avec le livre : il ne montre que les deux derniers raids, l'historique complet vient ici -->
       <UCard v-if="perfs.length > 1" class="hidden @min-[700px]:block">
         <template #header><span>Historique des raids</span></template>
         <table class="w-full text-sm">

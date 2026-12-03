@@ -289,6 +289,8 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
   margin: -22px;
   padding: 0.5rem 0.75rem;
   color: var(--ink);
+  /* Tout le contenu un cran plus petit (textes, avatars, icones) : la feuille tient mieux a l'ecran */
+  zoom: 0.86;
 }
 @media (max-width: 640px) {
   .sheet-frame { --fw: 44px; }

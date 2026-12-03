@@ -443,7 +443,7 @@ const glareStyle = computed(() => ({
 /* Bougie de la table : grande lueur posee sur la tablee et les visages, flamme qui danse */
 .table-glow {
   position: absolute;
-  width: 9%;
+  width: 4.5%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 9999px;

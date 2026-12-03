@@ -17,15 +17,14 @@ const props = withDefaults(defineProps<{
 }>(), { avatarSize: 30, characterItems: () => [] })
 const emit = defineEmits<{ link: [signupId: string, characterId: number | null] }>()
 
-// Couleurs de classe du jeu en tons clairs, toutes a la meme luminosite (HSL ~82 %) pour une palette harmonieuse
-// sur le parchemin cuivre ; seule la teinte change d'une classe a l'autre
-const PARCHMENT_CLASS_COLORS: Record<string, string> = {
-  WARRIOR: '#f8d4aa', PALADIN: '#f8aad1', HUNTER: '#d4f8aa', ROGUE: '#f8f0aa', PRIEST: '#ddd5c6',
-  SHAMAN: '#aacef8', MAGE: '#aae9f8', WARLOCK: '#b4aaf8', DRUID: '#f8c9aa'
-}
+// Couleurs officielles des classes (CLASS_COLORS), passees en encre dans le style (.row-name[style])
 const nameStyle = computed(() => {
-  const color = PARCHMENT_CLASS_COLORS[(props.character?.className ?? props.className ?? '').toUpperCase().replace(/[^A-Z]/g, '')]
-  return color ? { color } : undefined
+  const color = CLASS_COLORS[(props.character?.className ?? props.className ?? '').toUpperCase().replace(/[^A-Z]/g, '')]
+  if (!color) return undefined
+  // Part de couleur dans l'encre : moins pour les teintes claires (blanc du pretre, jaune du voleur), sinon elles palissent
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255)
+  const light = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  return { '--class': color, '--class-mix': `${Math.round(80 - 45 * light * light)}%` }
 })
 
 const editing = ref(false)
@@ -79,6 +78,14 @@ function pick(id: number) {
   font-family: 'Alegreya', Georgia, serif;
   font-size: 1.05rem;
   font-weight: 700;
+}
+/* Ecrit a l'encre sur le parchemin : couleur officielle de la classe melee a l'encre brune, fondue dans le papier
+   (multiply) avec un leger bavement */
+.row-name[style] {
+  font-family: 'Almendra', 'Alegreya', Georgia, serif;
+  color: color-mix(in srgb, var(--class) var(--class-mix), #2a1206) !important;
+  mix-blend-mode: multiply;
+  text-shadow: 0 0 0.6px color-mix(in srgb, var(--class) 50%, #2a1206);
 }
 .is-unlinked .row-name { color: #8a3a14; }
 .row-tag {

@@ -8,10 +8,18 @@ const openNew = ref(false)
 const { classLabel, classColor } = useWow()
 const nav = useBookNav()
 const registrePage = useRegistrePage()
+const search = useRegistreSearch()
+const searchInput = ref<HTMLInputElement | null>(null)
+onMounted(() => { if (search.value) searchInput.value?.focus() })
 
 const classFilter = computed(() => (route.query.classe as string | undefined) ?? null)
 const classes = computed(() => [...new Set((roster.value ?? []).map(c => c.className).filter(Boolean))].sort() as string[])
-const rows = computed(() => (roster.value ?? []).filter(c => !classFilter.value || c.className === classFilter.value))
+const rows = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return (roster.value ?? []).filter(c => (!classFilter.value || c.className === classFilter.value) && (!q || c.name.toLowerCase().includes(q)))
+})
+// Entree ouvre le premier trouve, Echap efface
+function openFirst() { if (search.value.trim() && rows.value[0]) { const n = rows.value[0].name; search.value = ''; router.push(`/roster/${n}`) } }
 
 // Lignes par page : autant qu'il en tient (les textes ont une taille plancher, le livre peut etre petit).
 // La page gauche porte le titre et les filtres.
@@ -37,17 +45,19 @@ onMounted(() => {
 onUnmounted(() => observer?.disconnect())
 const perSpread = computed(() => fit.value.left + fit.value.right)
 const spreads = computed(() => Math.max(1, Math.ceil(rows.value.length / perSpread.value)))
-const page = computed(() => Math.min(Math.max(0, Number(route.query.p ?? 0) || 0), spreads.value - 1))
+// Pendant une recherche, les resultats s'ecrivent sur la premiere double page
+const page = computed(() => search.value.trim() ? 0 : Math.min(Math.max(0, Number(route.query.p ?? 0) || 0), spreads.value - 1))
 const leftRows = computed(() => rows.value.slice(page.value * perSpread.value, page.value * perSpread.value + fit.value.left))
 const rightRows = computed(() => rows.value.slice(page.value * perSpread.value + fit.value.left, (page.value + 1) * perSpread.value))
 
 const query = (p: number) => ({ ...(classFilter.value && { classe: classFilter.value }), ...(p && { p }) })
 watchEffect(() => {
-  registrePage.value = page.value
+  const searching = !!search.value.trim()
+  if (!searching) registrePage.value = page.value
   nav.value = {
-    prev: page.value > 0 ? { path: '/roster', query: query(page.value - 1) } : null,
-    next: page.value < spreads.value - 1 ? { path: '/roster', query: query(page.value + 1) } : null,
-    foot: ['Registre de la guilde', spreads.value > 1 ? `Page ${page.value + 1} sur ${spreads.value}` : classFilter.value ? classLabel(classFilter.value) : 'Tous les membres']
+    prev: !searching && page.value > 0 ? { path: '/roster', query: query(page.value - 1) } : null,
+    next: !searching && page.value < spreads.value - 1 ? { path: '/roster', query: query(page.value + 1) } : null,
+    foot: ['Registre de la guilde', searching ? `${rows.value.length} trouvé(s)` : spreads.value > 1 ? `Page ${page.value + 1} sur ${spreads.value}` : classFilter.value ? classLabel(classFilter.value) : 'Tous les membres']
   }
 })
 const setClass = (c: string | null) => router.push({ path: '/roster', query: c && c !== classFilter.value ? { classe: c } : {} })
@@ -62,6 +72,13 @@ const setClass = (c: string | null) => router.push({ path: '/roster', query: c &
           {{ rows.length }} personnage(s)
           <button v-if="me?.isOfficer" type="button" class="reg-add" @click="openNew = true"><UIcon name="i-game-icons-quill" />Inscrire un joueur</button>
         </p>
+        <label class="reg-search">
+          <UIcon name="i-game-icons-magnifying-glass" class="reg-search-icon" />
+          <input
+            ref="searchInput" v-model="search" type="search" placeholder="Chercher un personnage" aria-label="Chercher un personnage" autocomplete="off"
+            @keydown.enter="openFirst" @keydown.esc="search = ''"
+          >
+        </label>
       </header>
       <nav class="reg-classes" aria-label="Filtrer par classe">
         <button type="button" :class="{ 'is-on': !classFilter }" @click="setClass(null)">Toutes</button>
@@ -94,6 +111,31 @@ const setClass = (c: string | null) => router.push({ path: '/roster', query: c &
 .reg-title { color: #3a2212; text-shadow: none; font-family: 'Alegreya', Georgia, serif; display: flex; align-items: center; justify-content: center; gap: 0.7cqw; font-size: max(3cqw, 20px); font-weight: 800; line-height: 1.1; }
 .reg-title-icon { width: 2.8cqw; height: 2.8cqw; color: #8b2a22; }
 .reg-sub { margin-top: 0.3cqw; font-size: max(1.3cqw, 11px); font-style: italic; color: #6a4a2a; }
+/* Recherche ecrite a l'encre sur une ligne du registre */
+.reg-search {
+  display: flex;
+  align-items: center;
+  gap: 0.6cqw;
+  width: 70%;
+  margin: 0.9cqw auto 0;
+  padding: 0.2cqw 0.4cqw;
+  border-bottom: max(0.12cqw, 1px) dashed rgb(90 55 25 / 0.55);
+  transition: border-color 0.15s;
+}
+.reg-search:focus-within { border-bottom-style: solid; border-color: #8b2a22; }
+.reg-search-icon { width: max(1.4cqw, 14px); height: max(1.4cqw, 14px); color: #8b2a22; flex-shrink: 0; }
+.reg-search input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: max(1.3cqw, 13px);
+  font-weight: 700;
+  color: #3a2212;
+}
+.reg-search input::placeholder { color: rgb(106 74 42 / 0.7); font-style: italic; font-weight: 500; }
 .reg-classes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3cqw 0.5cqw; margin: 1cqw 0 0.8cqw; }
 .reg-classes button {
   display: inline-flex;

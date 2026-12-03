@@ -39,7 +39,7 @@ const diff = computed(() => props.compareTo !== undefined && props.stats ? statD
         <p class="text-neutral-400">Si vous remplacez cet objet :</p>
         <p v-for="d in diff" :key="d.key" :class="d.value > 0 ? 'text-[#1eff00]' : 'text-red-400'">{{ formatStat(d.key, d.value, true) }}</p>
       </div>
-      <p v-if="source" class="mt-1 text-gold-300">Butin : {{ source }}</p>
+      <p v-if="source" class="mt-1 text-gold-300">Provenance : {{ source }}</p>
       <p v-if="note" class="mt-1 text-neutral-400">{{ note }}</p>
       <p v-if="itemId" class="mt-1 text-neutral-500">Objet {{ itemId }}</p>
     </template>

@@ -23,5 +23,7 @@ export interface BookNav {
   foot?: [string, string]
 }
 export const useBookNav = () => useState<BookNav>('book-nav', () => ({ prev: null, next: null }))
+/** Recherche ecrite dans le registre (gardee en tournant les pages ; une lettre tapee n'importe ou y mene) */
+export const useRegistreSearch = () => useState('book-registre-search', () => '')
 /** Derniere double page du registre ouverte : y revenir depuis une fiche */
 export const useRegistrePage = () => useState('book-registre-page', () => 0)

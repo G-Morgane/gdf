@@ -32,6 +32,8 @@ const props = defineProps<{
   leftOnly?: boolean
   compare?: Record<string, BisCompare[]>
   selected?: string | null
+  /** Provenance des objets portes, par id d'objet du jeu */
+  sources?: Record<number, string>
 }>()
 const emit = defineEmits<{ avatar: [], select: [slot: string] }>()
 const bisState = (slot: string) => {
@@ -188,6 +190,7 @@ const chart = computed(() => {
           :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
           :color="qualityColor(bySlot[slot])" :tooltip-side="col.side"
           :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
+          :source="sources?.[bySlot[slot]?.itemId ?? 0]"
         />
       </div>
     </template>
@@ -196,6 +199,7 @@ const chart = computed(() => {
         :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
         :color="qualityColor(bySlot[slot])" tooltip-side="top"
         :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
+        :source="sources?.[bySlot[slot]?.itemId ?? 0]"
       />
     </div>
     <p v-if="!equipment.length" class="absolute book-empty" :style="at(262, 780, 396)">Pas d'équipement importé.</p>

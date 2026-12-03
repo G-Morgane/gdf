@@ -2,7 +2,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 
 /**
- * Livre de la guilde en plein ecran, pose sur une table de la taverne, sans interface de site.
+ * Livre de la guilde en plein ecran, ouvert devant la salle de la taverne, sans interface de site.
  * Le registre (roster/index) puis les fiches perso (roster/[name]) s'affichent sur ses pages ; on tourne
  * les pages par les coins (ou les fleches du clavier) et on saute d'un onglet a l'autre par les marque-pages.
  * Chaque navigation tourne une feuille (trois pour passer du registre a une fiche).
@@ -15,7 +15,6 @@ const route = useRoute()
 const router = useRouter()
 const nav = useBookNav()
 const registrePage = useRegistrePage()
-const { data: roster } = await useFetch('/api/roster')
 
 // ---- Geometrie du livre (livre.webp, 1586 x 992) ----
 const ART = { w: 1586, h: 992 }
@@ -72,11 +71,24 @@ onMounted(() => {
 onUnmounted(() => { removeHook?.(); window.removeEventListener('keydown', onKey); clearTimeout(flipTimer) })
 
 function go(to: RouteLocationRaw | null) { if (to) router.push(to) }
+const registreSearch = useRegistreSearch()
+let goingToRegistre = false
 function onKey(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
-  if (t?.closest('input, textarea, select, [contenteditable]') || e.metaKey || e.ctrlKey || e.altKey) return
+  if (t?.closest('input, textarea, select, [contenteditable], [role="dialog"]') || e.metaKey || e.ctrlKey || e.altKey) return
   if (e.key === 'ArrowLeft') go(nav.value.prev)
   else if (e.key === 'ArrowRight') go(nav.value.next)
+  else if (e.key === 'Escape') router.push('/')
+  // Une lettre tapee n'importe ou s'ecrit dans la recherche du registre (on y tourne les pages si besoin)
+  else if (e.key.length === 1 && /\p{L}/u.test(e.key)) {
+    const input = document.querySelector<HTMLInputElement>('.reg-search input')
+    if (input) { goingToRegistre = false; input.focus(); return }
+    // Le registre n'est pas encore ouvert : les lettres tapees pendant qu'on tourne les pages s'ajoutent
+    e.preventDefault()
+    registreSearch.value = (goingToRegistre ? registreSearch.value : '') + e.key
+    if (!goingToRegistre) router.push('/roster')
+    goingToRegistre = true
+  }
 }
 
 // ---- Marque-pages : le registre, puis les onglets de la fiche ouverte ----
@@ -103,56 +115,11 @@ const ribbons = computed(() => {
   })
 })
 
-// ---- Recherche d'un personnage (plaque sur la table) ----
-const search = ref('')
-const searchOpen = ref(false)
-const searchIndex = ref(0)
-watch(search, () => { searchIndex.value = 0 })
-function moveSearch(d: number) {
-  if (!matches.value.length) return
-  searchIndex.value = (searchIndex.value + d + matches.value.length) % matches.value.length
-}
-const matches = computed(() => {
-  const q = search.value.trim().toLowerCase()
-  if (!q) return []
-  return (roster.value ?? []).filter(c => c.name.toLowerCase().includes(q))
-    .sort((a, b) => Number(!a.name.toLowerCase().startsWith(q)) - Number(!b.name.toLowerCase().startsWith(q)) || a.name.localeCompare(b.name))
-    .slice(0, 7)
-})
-function openCharacter(name: string) {
-  search.value = ''
-  searchOpen.value = false
-  ;(document.activeElement as HTMLElement | null)?.blur()
-  router.push(`/roster/${name}`)
-}
-const { classLabel, classColor } = useWow()
 </script>
 
 <template>
-  <div class="scene">
-    <!-- Sortie vers la taverne et recherche, poses sur la table -->
-    <NuxtLink to="/" class="plaque plaque-door" title="Retour à la taverne">
-      <UIcon name="i-game-icons-exit-door" class="plaque-icon" />
-      <span>Taverne</span>
-    </NuxtLink>
-    <div class="plaque plaque-search" @focusin="searchOpen = true" @focusout="e => !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node) && (searchOpen = false)">
-      <UIcon name="i-game-icons-magnifying-glass" class="plaque-icon" />
-      <input
-        v-model="search" type="search" placeholder="Chercher un personnage" aria-label="Chercher un personnage" autocomplete="off"
-        @keydown.enter="matches[searchIndex] && openCharacter(matches[searchIndex]!.name)" @keydown.esc="search = ''"
-        @keydown.down.prevent="moveSearch(1)" @keydown.up.prevent="moveSearch(-1)"
-      >
-      <ul v-if="searchOpen && matches.length" class="search-list">
-        <li v-for="(m, i) in matches" :key="m.id">
-          <button type="button" :class="{ 'is-current': i === searchIndex }" @click="openCharacter(m.name)" @mouseenter="searchIndex = i">
-            <CharacterAvatar :character="m" :size="26" />
-            <span class="search-name">{{ m.name }}</span>
-            <span class="search-class"><span class="search-dot" :style="{ background: classColor(m.className) }" />{{ classLabel(m.className) }}</span>
-          </button>
-        </li>
-      </ul>
-    </div>
-
+  <!-- Un clic sur la table, hors du livre, ramene a la taverne -->
+  <div class="scene" @click.self="router.push('/')">
     <div class="stage" :class="{ 'is-opening': opening }">
       <img src="/fiche/livre.webp" alt="" aria-hidden="true" class="book-img" draggable="false">
       <!-- Marque-pages glisses dans la tranche droite (l'actif pose dessus) -->
@@ -204,17 +171,18 @@ const { classLabel, classColor } = useWow()
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 3.4rem 1rem 0.6rem;
-  background: radial-gradient(ellipse 80% 70% at 50% 55%, transparent 40%, rgb(10 4 2 / 0.55)), url('/fiche/table.webp') center / cover no-repeat, #24130a;
+  padding: 1.6rem 1rem 1rem;
+  /* La salle de la taverne, floutee et assombrie derriere le livre (calques de l'accueil reunis, public/fiche/taverne-flou.webp) */
+  background: radial-gradient(ellipse 75% 70% at 50% 55%, rgb(10 4 2 / 0.25) 30%, rgb(10 4 2 / 0.7)), url('/fiche/taverne-flou.webp') center / cover no-repeat, #24130a;
   overflow: hidden;
 }
-/* Lueur de la bougie posee a gauche sur la table : elle vacille et rechauffe le bord du livre */
+/* Lueur de la cheminee derriere le livre : elle vacille et rechauffe les bords */
 .scene::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: radial-gradient(ellipse 38% 55% at 2% 62%, rgb(255 170 80 / 0.22), rgb(255 140 60 / 0.08) 45%, transparent 75%);
+  background: radial-gradient(ellipse 60% 55% at 50% 60%, rgb(255 160 70 / 0.2), rgb(255 130 50 / 0.07) 50%, transparent 80%);
   mix-blend-mode: screen;
   animation: candle 3.7s ease-in-out infinite;
 }
@@ -226,66 +194,6 @@ const { classLabel, classColor } = useWow()
   63% { opacity: 0.8; }
   79% { opacity: 1; }
 }
-
-/* ---- Plaques de cuir sur la table ---- */
-.plaque {
-  position: absolute;
-  top: 1rem;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.45rem 0.9rem;
-  font-family: 'Alegreya', Georgia, serif;
-  font-weight: 700;
-  color: #f1dcb4;
-  border: 1.5px solid #b8873e;
-  border-radius: 0.45rem;
-  background: linear-gradient(160deg, #6b3424, #3c1c12);
-  box-shadow: inset 0 0 0.6rem rgb(0 0 0 / 0.55), 0 0.3rem 0.8rem rgb(0 0 0 / 0.45);
-}
-.plaque-icon { width: 1.3rem; height: 1.3rem; color: #d9b67a; flex-shrink: 0; }
-.plaque-door { left: 1rem; transition: transform 0.15s, filter 0.15s; }
-.plaque-door:hover { transform: translateY(-1px); filter: brightness(1.15); }
-.plaque-search { right: 1rem; width: min(22rem, calc(100vw - 9rem)); }
-.plaque-search input {
-  flex: 1;
-  min-width: 0;
-  background: transparent;
-  border: 0;
-  outline: 0;
-  color: #f8e8c8;
-  font: inherit;
-  font-weight: 600;
-}
-.plaque-search input::placeholder { color: rgb(241 220 180 / 0.55); font-style: italic; font-weight: 500; }
-.plaque-search:focus-within { border-color: #e0b060; }
-.search-list {
-  position: absolute;
-  top: calc(100% + 0.35rem);
-  left: 0;
-  right: 0;
-  padding: 0.3rem;
-  border: 1.5px solid #b8873e;
-  border-radius: 0.45rem;
-  background: #ecd9b4 url('/fiche/livre.webp') 30% 40% / 400% auto;
-  box-shadow: 0 0.6rem 1.4rem rgb(0 0 0 / 0.5);
-}
-.search-list button {
-  display: flex;
-  width: 100%;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.35rem 0.5rem;
-  border-radius: 0.3rem;
-  color: #3a2212;
-  text-align: left;
-}
-.search-list button.is-current, .search-list button:focus-visible { background: rgb(120 70 30 / 0.15); outline: none; }
-.search-name { font-weight: 800; flex: 1; }
-/* Colonne de largeur fixe : les ronds s'alignent, un peu d'air apres le nom de classe */
-.search-class { width: 6.6rem; flex-shrink: 0; padding-right: 0.5rem; display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: 600; color: #6a4a2a; }
-.search-dot { width: 0.55rem; height: 0.55rem; border-radius: 9999px; box-shadow: 0 0 0 1px rgb(60 30 10 / 0.5); }
 
 /* ---- Livre ---- */
 .stage {

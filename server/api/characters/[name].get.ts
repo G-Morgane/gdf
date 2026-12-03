@@ -7,6 +7,32 @@ import type { DeathEvent } from '../../utils/gameplay'
 /** Nombre de rapports recents pris en compte pour l'analyse et le top 3 */
 const ANALYSIS_REPORTS = 4
 
+/** Provenance lisible : « Ragnaros, Cœur du Magma », « Quête : ... », « Artisanat »... */
+function describeSource(o: { sourceType: string, sourceName: string | null, zoneName: string | null }) {
+  switch (o.sourceType) {
+    case 'craft': return 'Artisanat'
+    case 'pvp': return 'JcJ'
+    case 'quest': return o.sourceName && o.sourceName !== 'Quête' ? `Quête : ${o.sourceName}` : 'Quête'
+    case 'reputation': return o.sourceName ? `Réputation : ${o.sourceName}` : 'Réputation'
+    default: return [o.sourceName, o.zoneName].filter((v, i, a) => v && a.indexOf(v) === i).join(', ') || null
+  }
+}
+
+const PROFESSIONS_FR: Record<string, string> = {
+  Alchemy: 'Alchimie', Blacksmithing: 'Forge', Enchanting: 'Enchantement', Engineering: 'Ingénierie',
+  Leatherworking: 'Travail du cuir', Tailoring: 'Couture', Jewelcrafting: 'Joaillerie', Cooking: 'Cuisine'
+}
+const REP_FR: Record<string, string> = { Friendly: 'Amical', Honored: 'Honoré', Revered: 'Révéré', Exalted: 'Exalté' }
+/** Nettoie un libelle importe (faction vide « (Alliance) ( ) », « Exalted with - », « Drop » sans detail) */
+function tidySource(text: string | null) {
+  if (!text) return null
+  let t = text.replace(/\((Alliance|Horde)\)|\(\s*\)/g, '').replace(/\s+with\s*-?\s*$/, '').replace(/[\s,:-]+$/, '').replace(/\s{2,}/g, ' ').trim()
+  t = t.replace(/\b(Friendly|Honored|Revered|Exalted)\b/, m => REP_FR[m]!)
+  if (PROFESSIONS_FR[t]) return `Artisanat (${PROFESSIONS_FR[t]})`
+  if (!t || /^(drop|butin|unknown|inconnue?)$/i.test(t) || /^(Réputation|Quête) :$/.test(t)) return null
+  return t
+}
+
 interface RecentFight {
   id: number, reportCode: string, title: string | null, startAt: Date | null, encounterName: string | null, kill: boolean | null, durationSec: number | null
   parsePercent: number | null, amount: number | null, activePercent: number | null, deaths: number, deathEvents: DeathEvent[]
@@ -97,5 +123,22 @@ export default defineEventHandler(async (event) => {
   })
   const canEdit = user.isOfficer || character.ownerDiscordId === user.id
 
-  return { canEdit, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
+  // Provenance des objets portes, pour leur infobulle : listes BiS Wowhead importees, sinon la source saisie au catalogue
+  const wowIds = [...new Set(character.equipment.map(e => e.itemId).filter(id => id > 0))]
+  const equipmentSources: Record<number, string> = {}
+  if (wowIds.length) {
+    const catalog = await db.select({ id: schema.items.id, wowItemId: schema.items.wowItemId, source: schema.items.source })
+      .from(schema.items).where(inArray(schema.items.wowItemId, wowIds))
+    const origins = catalog.length
+      ? await db.select({ itemId: schema.specBis.itemId, sourceType: schema.specBis.sourceType, sourceName: schema.specBis.sourceName, zoneName: schema.specBis.zoneName })
+        .from(schema.specBis).where(inArray(schema.specBis.itemId, catalog.map(c => c.id)))
+      : []
+    for (const c of catalog) {
+      const o = origins.find(x => x.itemId === c.id)
+      const text = tidySource(o ? describeSource(o) : c.source)
+      if (c.wowItemId && text) equipmentSources[c.wowItemId] = text
+    }
+  }
+
+  return { canEdit, equipmentSources, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
 })

@@ -117,18 +117,13 @@ export default defineEventHandler(async (event) => {
   for (const r of bossRows) (bossHistory[r.encounterName ?? '?'] ??= []).push({ startAt: r.startAt, parse: Math.round(r.parsePercent!), reportCode: r.reportCode })
 
   // Pour chaque BiS : objet porte qui serait remplace et gain d'iLvl, selon le stuff actuel
-  // Un BiS porte au dernier scan est obtenu : reconnu par id du jeu, nom anglais ou nom francais (fiche Wowhead)
+  // BiS porte au dernier scan (calcule, pas enregistre : « obtenu » reste un suivi manuel qu'on peut annuler).
+  // Reconnu par id du jeu, nom anglais ou nom francais (fiche Wowhead).
   const bisIds = [...new Set(bis.map(b => b.item.wowItemId).filter((id): id is number => !!id))]
   const frNames = new Map((bisIds.length ? await db.select({ id: schema.wowheadItems.wowItemId, name: schema.wowheadItems.name }).from(schema.wowheadItems).where(inArray(schema.wowheadItems.wowItemId, bisIds)) : [])
     .map(f => [f.id, f.name?.toLowerCase()]))
   const worn = (item: typeof bis[number]['item']) => character.equipment.some(e => (item.wowItemId != null && e.itemId === item.wowItemId)
     || e.name.toLowerCase() === item.name.toLowerCase() || (item.wowItemId != null && e.name.toLowerCase() === frNames.get(item.wowItemId)))
-  const newlyWorn = bis.filter(b => !b.obtainedAt && worn(b.item))
-  if (newlyWorn.length) {
-    const now = new Date()
-    await db.update(schema.bisEntries).set({ obtainedAt: now }).where(inArray(schema.bisEntries.id, newlyWorn.map(b => b.id)))
-    for (const b of newlyWorn) b.obtainedAt = now
-  }
   const bisList = bis.map(b => {
     const current = replacedItem(b.item, character.equipment)
     const equipped = worn(b.item)

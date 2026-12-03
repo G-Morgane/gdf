@@ -65,7 +65,7 @@ async function patchProfile(body: Record<string, unknown>) {
 // BiS ranges par case du personnage. Anneaux et bijoux : un BiS deja porte reste sur sa case,
 // les autres vont par priorite sur les cases les plus faibles ; les surplus s'affichent sur les deux.
 const selectedSlot = ref<string | null>(null)
-const bisDone = computed(() => data.value!.bis.filter(b => b.obtainedAt).length)
+const bisDone = computed(() => data.value!.bis.filter(b => b.obtainedAt || b.equipped).length)
 // Remplissage de la liste BiS depuis un guide (remplace l'import precedent, garde les ajouts a la main)
 const filling = ref<'wowhead' | 'wowtbc' | null>(null)
 async function fillBis(source: 'wowhead' | 'wowtbc') {
@@ -97,7 +97,7 @@ const bisBySlot = computed(() => {
       const wornIn = slots.find((s) => { const e = eq.find(x => x.slot === s); return !!e && ((b.item.wowItemId != null && e.itemId === b.item.wowItemId) || e.name.toLowerCase() === b.item.name.toLowerCase()) })
       if (wornIn) { (out[wornIn] ??= []).push(toCompare(b, wornIn)); free.splice(free.indexOf(wornIn), 1) } else rest.push(b)
     }
-    rest.sort((a, b) => Number(!!a.obtainedAt) - Number(!!b.obtainedAt) || a.rank - b.rank)
+    rest.sort((a, b) => Number(!!a.obtainedAt || a.equipped) - Number(!!b.obtainedAt || b.equipped) || a.rank - b.rank)
     rest.forEach((b, i) => {
       const targets = free[i] ? [free[i]!] : slots
       for (const s of targets) (out[s] ??= []).push(toCompare(b, s))

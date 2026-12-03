@@ -9,7 +9,7 @@ const { classLabel, classColor } = useWow()
 
 <template>
   <NuxtLink :to="`/roster/${character.name}`" class="line">
-    <CharacterAvatar :character="character" :size="30" class="line-avatar" />
+    <CharacterAvatar :character="character" :size="30" class="line-avatar" loading="eager" />
     <span class="line-who">
       <span class="line-name">{{ character.name }}</span>
       <span class="line-class">

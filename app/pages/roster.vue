@@ -82,22 +82,36 @@ function onKey(e: KeyboardEvent) {
 // ---- Marque-pages : le registre, puis les onglets de la fiche ouverte ----
 const charName = computed(() => route.params.name ? String(route.params.name) : null)
 const activeTab = computed(() => charName.value ? String(route.query.tab ?? 'apercu') : null)
+// Glisses le long de la tranche droite, du haut vers le bas (y : centre du signet dans livre.webp)
+const RIBBON_Y = { first: 175, step: 118 }
 const ribbons = computed(() => {
-  const list: Array<{ id: string, label: string, icon: string, color: string, to: RouteLocationRaw, active: boolean, x: number }> = [
-    { id: 'registre', label: 'Registre de la guilde', icon: 'i-game-icons-book-cover', color: '#6b4a24', to: { path: '/roster', query: registrePage.value ? { p: registrePage.value } : {} }, active: !charName.value, x: 300 }
+  const list: Array<{ id: string, label: string, to: RouteLocationRaw, active: boolean }> = [
+    { id: 'registre', label: 'Registre de la guilde', to: { path: '/roster', query: registrePage.value ? { p: registrePage.value } : {} }, active: !charName.value }
   ]
   if (charName.value) {
-    BOOK_TABS.forEach((t, i) => list.push({
-      id: t.id, label: t.label, icon: t.icon, color: t.color, active: activeTab.value === t.id, x: 960 + i * 92,
+    for (const t of BOOK_TABS) list.push({
+      id: t.id, label: t.label, active: activeTab.value === t.id,
       to: { path: `/roster/${charName.value}`, query: t.id === 'apercu' ? {} : { tab: t.id } }
-    }))
+    })
   }
-  return list
+  // Coupe des signets glisses : au bord du cuir, legerement en biais (x 1511 en haut, 1532 en bas)
+  const box = { left: 1586 * 0.974 - 106 / 2, w: 106 }
+  return list.map((r, i) => {
+    const y = RIBBON_Y.first + i * RIBBON_Y.step
+    const edge = 1505 + 0.033 * y
+    return { ...r, y, clip: `${((edge - box.left) / box.w) * 100}%` }
+  })
 })
 
 // ---- Recherche d'un personnage (plaque sur la table) ----
 const search = ref('')
 const searchOpen = ref(false)
+const searchIndex = ref(0)
+watch(search, () => { searchIndex.value = 0 })
+function moveSearch(d: number) {
+  if (!matches.value.length) return
+  searchIndex.value = (searchIndex.value + d + matches.value.length) % matches.value.length
+}
 const matches = computed(() => {
   const q = search.value.trim().toLowerCase()
   if (!q) return []
@@ -125,11 +139,12 @@ const { classLabel, classColor } = useWow()
       <UIcon name="i-game-icons-magnifying-glass" class="plaque-icon" />
       <input
         v-model="search" type="search" placeholder="Chercher un personnage" aria-label="Chercher un personnage" autocomplete="off"
-        @keydown.enter="matches[0] && openCharacter(matches[0].name)" @keydown.esc="search = ''"
+        @keydown.enter="matches[searchIndex] && openCharacter(matches[searchIndex]!.name)" @keydown.esc="search = ''"
+        @keydown.down.prevent="moveSearch(1)" @keydown.up.prevent="moveSearch(-1)"
       >
       <ul v-if="searchOpen && matches.length" class="search-list">
-        <li v-for="m in matches" :key="m.id">
-          <button type="button" @click="openCharacter(m.name)">
+        <li v-for="(m, i) in matches" :key="m.id">
+          <button type="button" :class="{ 'is-current': i === searchIndex }" @click="openCharacter(m.name)" @mouseenter="searchIndex = i">
             <CharacterAvatar :character="m" :size="26" />
             <span class="search-name">{{ m.name }}</span>
             <span class="search-class"><span class="search-dot" :style="{ background: classColor(m.className) }" />{{ classLabel(m.className) }}</span>
@@ -139,19 +154,24 @@ const { classLabel, classColor } = useWow()
     </div>
 
     <div class="stage" :class="{ 'is-opening': opening }">
-      <!-- Marque-pages qui depassent du haut du livre -->
+      <img src="/fiche/livre.webp" alt="" aria-hidden="true" class="book-img" draggable="false">
+      <!-- Marque-pages glisses dans la tranche droite (l'actif pose dessus) -->
       <NuxtLink
         v-for="r in ribbons" :key="r.id" :to="r.to" class="ribbon" :class="{ 'is-active': r.active }"
-        :style="{ left: pctX(r.x), '--ribbon': r.color }" :title="r.label" :aria-label="r.label"
+        :style="{ top: pctY(r.y), '--clip': r.clip }" :title="r.label" :aria-label="r.label"
       >
-        <UIcon :name="r.icon" class="ribbon-icon" />
+        <img :src="`/fiche/marque-pages/${r.id}.webp`" alt="" class="ribbon-img" draggable="false">
         <span class="ribbon-label">{{ r.label }}</span>
       </NuxtLink>
 
-      <img src="/fiche/livre.webp" alt="" aria-hidden="true" class="book-img" draggable="false">
       <div class="pages">
         <NuxtPage />
       </div>
+      <!-- Pied de page : le chapitre a gauche, la section a droite, entre deux fleurons -->
+      <template v-if="nav.foot">
+        <p class="foot" :style="{ left: pctX(150), width: pctX(610) }"><span class="foot-orn">❦</span>{{ nav.foot[0] }}<span class="foot-orn is-flipped">❦</span></p>
+        <p class="foot" :style="{ left: pctX(878), width: pctX(574) }"><span class="foot-orn">❦</span>{{ nav.foot[1] }}<span class="foot-orn is-flipped">❦</span></p>
+      </template>
 
       <!-- Feuilles qui tournent : la page de destination reste blanche jusqu'a ce que la feuille s'y pose -->
       <div v-if="flip" :key="flip.id" class="flip" :class="flip.dir > 0 ? 'is-forward' : 'is-backward'" :style="flipStyle!" aria-hidden="true">
@@ -179,13 +199,32 @@ const { classLabel, classColor } = useWow()
 <style scoped>
 .scene {
   position: relative;
-  min-height: 100dvh;
+  height: 100dvh;
+  container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 5.2rem 1rem 1.2rem;
+  padding: 3.4rem 1rem 0.6rem;
   background: radial-gradient(ellipse 80% 70% at 50% 55%, transparent 40%, rgb(10 4 2 / 0.55)), url('/fiche/table.webp') center / cover no-repeat, #24130a;
   overflow: hidden;
+}
+/* Lueur de la bougie posee a gauche sur la table : elle vacille et rechauffe le bord du livre */
+.scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 38% 55% at 2% 62%, rgb(255 170 80 / 0.22), rgb(255 140 60 / 0.08) 45%, transparent 75%);
+  mix-blend-mode: screen;
+  animation: candle 3.7s ease-in-out infinite;
+}
+@keyframes candle {
+  0%, 100% { opacity: 0.85; }
+  18% { opacity: 1; }
+  31% { opacity: 0.72; }
+  47% { opacity: 0.95; }
+  63% { opacity: 0.8; }
+  79% { opacity: 1; }
 }
 
 /* ---- Plaques de cuir sur la table ---- */
@@ -242,7 +281,7 @@ const { classLabel, classColor } = useWow()
   color: #3a2212;
   text-align: left;
 }
-.search-list button:hover, .search-list button:focus-visible { background: rgb(120 70 30 / 0.15); outline: none; }
+.search-list button.is-current, .search-list button:focus-visible { background: rgb(120 70 30 / 0.15); outline: none; }
 .search-name { font-weight: 800; flex: 1; }
 /* Colonne de largeur fixe : les ronds s'alignent, un peu d'air apres le nom de classe */
 .search-class { width: 6.6rem; flex-shrink: 0; padding-right: 0.5rem; display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; font-weight: 600; color: #6a4a2a; }
@@ -251,8 +290,10 @@ const { classLabel, classColor } = useWow()
 /* ---- Livre ---- */
 .stage {
   position: relative;
-  width: min(96vw, calc((100dvh - 6.6rem) * 1586 / 992));
-  aspect-ratio: 1586 / 992;
+  /* Le livre prend la place dispo ; sur un ecran haut il s'allonge un peu (jusqu'a 22 %) au lieu de laisser du vide */
+  --book-w: min(calc(100cqw - 4cqw), calc(100cqh * 1586 / 992));
+  width: var(--book-w);
+  height: min(100cqh, calc(var(--book-w) * 992 / 1586 * 1.22));
   container-type: inline-size;
   perspective: 2400px;
   filter: drop-shadow(0 1.2cqw 1.6cqw rgb(0 0 0 / 0.55));
@@ -262,11 +303,32 @@ const { classLabel, classColor } = useWow()
   from { opacity: 0; transform: translateY(5%) scale(0.93) rotateX(14deg); }
   to { opacity: 1; transform: none; }
 }
-.book-img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
-.pages { position: absolute; inset: 0; }
+.book-img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+.pages { position: absolute; inset: 0; z-index: 1; }
+
+/* ---- Pied de page ---- */
+.foot {
+  position: absolute;
+  top: 92.6%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7cqw;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: max(0.95cqw, 10px);
+  font-style: italic;
+  font-variant: small-caps;
+  letter-spacing: 0.04em;
+  color: rgb(90 50 22 / 0.75);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.foot-orn { font-style: normal; color: rgb(139 42 34 / 0.6); }
+.foot-orn.is-flipped { transform: scaleX(-1); }
 
 /* ---- Feuilles qui tournent ---- */
-.flip { position: absolute; inset: 0; pointer-events: none; transform-style: preserve-3d; animation: flip-out var(--fade-ms) ease var(--fade-delay) both; }
+.flip { position: absolute; inset: 0; z-index: 2; pointer-events: none; transform-style: preserve-3d; animation: flip-out var(--fade-ms) ease var(--fade-delay) both; }
 @keyframes flip-out { to { opacity: 0; } }
 .blank, .face { background-image: url('/fiche/livre.webp'); background-repeat: no-repeat; }
 .blank { position: absolute; }
@@ -322,8 +384,8 @@ const { classLabel, classColor } = useWow()
   align-items: flex-end;
   justify-content: center;
   padding-bottom: 0.7cqw;
-  color: #6b2a1a;
-  font-size: max(1.8cqw, 16px);
+  color: #8b2a22;
+  font-size: max(2cqw, 18px);
   transition: transform 0.2s;
 }
 .corner::before {
@@ -335,9 +397,12 @@ const { classLabel, classColor } = useWow()
   transition: clip-path 0.2s;
 }
 .corner.is-right { right: 6.6%; }
-.corner.is-right::before { background: linear-gradient(315deg, transparent 50%, #e9d2a6 50%, #c9a874); clip-path: polygon(100% 45%, 100% 100%, 45% 100%); }
+.corner.is-right::before { background: linear-gradient(315deg, transparent 50%, #d8bb88 50%, #a98652); clip-path: polygon(100% 45%, 100% 100%, 45% 100%); }
 .corner.is-left { left: 6.4%; }
-.corner.is-left::before { background: linear-gradient(45deg, transparent 50%, #e9d2a6 50%, #c9a874); clip-path: polygon(0 45%, 0 100%, 55% 100%); }
+.corner.is-left::before { background: linear-gradient(45deg, transparent 50%, #d8bb88 50%, #a98652); clip-path: polygon(0 45%, 0 100%, 55% 100%); }
+.corner .iconify { filter: drop-shadow(0 1px 0 rgb(255 240 210 / 0.6)); transition: translate 0.2s; }
+.corner.is-right:hover .iconify { translate: 0.25cqw 0; }
+.corner.is-left:hover .iconify { translate: -0.25cqw 0; }
 .corner.is-right { justify-content: flex-end; padding-right: 0.5cqw; }
 .corner.is-left { justify-content: flex-start; padding-left: 0.5cqw; }
 .corner.is-right:hover::before { clip-path: polygon(100% 0, 100% 100%, 0 100%); }
@@ -346,38 +411,44 @@ const { classLabel, classColor } = useWow()
 .corner:focus-visible { outline: 2px solid #b8873e; outline-offset: 2px; border-radius: 0.3cqw; }
 
 /* ---- Marque-pages ---- */
+/* Marque-pages brodes (public/fiche/marque-pages) glisses entre les pages le long de la tranche droite,
+   couches a l'horizontale : seul le bout a l'icone depasse ; celui de la page ouverte est tire et pose dessus */
 .ribbon {
   position: absolute;
-  top: -3.4%;
-  z-index: 2;
-  width: 3.6cqw;
-  height: 9%;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: 0.55cqw;
-  color: #f6e3bd;
-  transition: transform 0.2s, height 0.2s, top 0.2s;
+  left: 97.4%;
+  z-index: 0;
+  width: 6.7cqw;
+  height: 4.6cqw;
+  translate: -50% -50%;
+  transition: transform 0.2s, left 0.2s;
 }
-.ribbon::before {
-  content: '';
+.ribbon-img {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, rgb(0 0 0 / 0.18), transparent 30%, transparent 70%, rgb(0 0 0 / 0.22)), var(--ribbon);
-  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%);
-  filter: brightness(0.8) saturate(0.85);
+  left: 50%;
+  top: 50%;
+  width: 4.6cqw;
+  height: 6.7cqw;
+  translate: -50% -50%;
+  rotate: 90deg;
+  filter: brightness(0.82) saturate(0.9) drop-shadow(0.25cqw 0 0.3cqw rgb(30 12 4 / 0.45));
   transition: filter 0.2s;
+  user-select: none;
 }
-.ribbon:hover { transform: translateY(-0.6cqw); }
-.ribbon:hover::before, .ribbon.is-active::before { filter: none; }
-.ribbon.is-active { top: -4.8%; height: 11%; }
-.ribbon-icon { width: 2cqw; height: 2cqw; }
+/* Signets glisses : au premier plan pour etre faciles a survoler, mais coupes au bord du livre (la partie
+   sous les pages ne se voit pas). Au survol il sort, la coupe recule d'autant : le bord reste au meme endroit */
+.ribbon:not(.is-active) {
+  z-index: 3;
+  clip-path: inset(-30% -30% -30% var(--clip));
+  transition: transform 0.2s, left 0.2s, clip-path 0.2s;
+}
+.ribbon:not(.is-active):hover { transform: translateX(0.9cqw); clip-path: inset(-30% -30% -30% calc(var(--clip) - 0.9cqw)); }
+.ribbon:hover .ribbon-img, .ribbon.is-active .ribbon-img { filter: drop-shadow(0.25cqw 0 0.3cqw rgb(30 12 4 / 0.45)); }
+.ribbon.is-active { left: 98.6%; z-index: 2; }
 .ribbon-label {
   position: absolute;
-  bottom: calc(100% + 0.4cqw);
-  left: 50%;
-  translate: -50% 0;
+  right: calc(100% + 0.4cqw);
+  top: 50%;
+  translate: 0 -50%;
   padding: 0.15rem 0.5rem;
   font-family: 'Alegreya', Georgia, serif;
   font-size: max(1.1cqw, 12px);
@@ -393,6 +464,6 @@ const { classLabel, classColor } = useWow()
 .ribbon:hover .ribbon-label, .ribbon:focus-visible .ribbon-label { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .stage.is-opening { animation: none; }
+  .stage.is-opening, .scene::after { animation: none; }
 }
 </style>

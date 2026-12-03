@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { EquipmentItem } from '~~/server/db/schema'
+import type { BisCompare } from './PaperdollSlot.vue'
 
 /**
  * Double page Apercu de la fiche perso, ecrite sur le livre de la guilde (pages/roster.vue dessine le livre,
@@ -27,8 +28,24 @@ const props = defineProps<{
   /** Dernier scan du stuff, sous le nom */
   scan?: { ago: string, title: string, freshness: string } | null
   canEditAvatar?: boolean
+  /** Onglet BiS : seulement la page gauche, cases comparees aux BiS et cliquables */
+  leftOnly?: boolean
+  compare?: Record<string, BisCompare[]>
+  selected?: string | null
 }>()
-const emit = defineEmits<{ avatar: [] }>()
+const emit = defineEmits<{ avatar: [], select: [slot: string] }>()
+const bisState = (slot: string) => {
+  const list = props.compare?.[slot]
+  if (!list?.length) return null
+  return list.some(b => !b.obtained) ? 'pending' : 'done'
+}
+// Embleme de la classe devant le nom, a l'encre rouge
+const CLASS_EMBLEMS: Record<string, string> = {
+  WARRIOR: 'i-game-icons-spartan-helmet', PALADIN: 'i-game-icons-holy-symbol', HUNTER: 'i-game-icons-high-shot',
+  ROGUE: 'i-game-icons-curvy-knife', PRIEST: 'i-game-icons-angel-wings', SHAMAN: 'i-game-icons-lightning-tear',
+  MAGE: 'i-game-icons-wizard-staff', WARLOCK: 'i-game-icons-burning-skull', DRUID: 'i-game-icons-oak-leaf'
+}
+const emblem = computed(() => CLASS_EMBLEMS[props.className ?? ''] ?? 'i-game-icons-sprout')
 
 const ART = { w: 1586, h: 992 }
 const pct = (v: number, total: number) => `${(v / total) * 100}%`
@@ -150,7 +167,7 @@ const chart = computed(() => {
   <div class="book">
     <!-- ===== Page gauche ===== -->
     <header class="absolute book-head" :style="at(170, 82, 580)">
-      <h2 class="book-name"><UIcon name="i-game-icons-sprout" class="book-name-icon" />{{ name }}</h2>
+      <h2 class="book-name"><UIcon :name="emblem" class="book-name-icon" />{{ name }}</h2>
       <p class="book-sub">{{ subtitle }}</p>
       <p class="book-scan" :class="`is-${scan?.freshness ?? 'never'}`" :title="scan?.title">
         <UIcon name="i-game-icons-magnifying-glass" />{{ scan ? `Dernier scan ${scan.ago}` : 'Stuff jamais scanné' }}
@@ -166,22 +183,25 @@ const chart = computed(() => {
     </div>
 
     <template v-for="col in COLUMNS" :key="col.x">
-      <div v-for="(slot, i) in col.slots" :key="slot" class="absolute book-slot" :style="at(col.x, SLOT.top + i * SLOT.step, SLOT.size, SLOT.size)">
+      <div v-for="(slot, i) in col.slots" :key="slot" class="absolute book-slot" :style="at(col.x, SLOT.top + i * SLOT.step, SLOT.size)">
         <PaperdollSlot
           :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
           :color="qualityColor(bySlot[slot])" :tooltip-side="col.side"
+          :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
         />
       </div>
     </template>
-    <div v-for="(slot, i) in WEAPONS.slots" :key="slot" class="absolute book-slot" :style="at(WEAPONS.x[i]!, WEAPONS.y, WEAPONS.size, WEAPONS.size)">
+    <div v-for="(slot, i) in WEAPONS.slots" :key="slot" class="absolute book-slot" :style="at(WEAPONS.x[i]!, WEAPONS.y, WEAPONS.size)">
       <PaperdollSlot
         :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
         :color="qualityColor(bySlot[slot])" tooltip-side="top"
+        :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
       />
     </div>
     <p v-if="!equipment.length" class="absolute book-empty" :style="at(262, 780, 396)">Pas d'équipement importé.</p>
 
     <!-- ===== Page droite ===== -->
+    <template v-if="!leftOnly">
     <section class="absolute" :style="at(885, 95, 260, 170)">
       <h3 class="book-title">Niveau d'objet</h3>
       <p class="book-ilvl">
@@ -244,6 +264,7 @@ const chart = computed(() => {
         <p v-else class="book-muted">Rien reçu pour l'instant.</p>
       </div>
     </section>
+    </template>
   </div>
 </template>
 
@@ -324,12 +345,16 @@ const chart = computed(() => {
 .book-empty { text-align: center; font-size: max(1.2cqw, 10px); font-style: italic; color: #6a4a2a; }
 
 /* Cases d'equipement : cadres de cuir sombre a liseré dore */
+/* Cases carrees meme quand le livre s'allonge en hauteur */
+.book-slot { aspect-ratio: 1; }
 .book-slot > div, .book-slot :deep(.slot) { width: 100%; height: 100%; }
 .book-slot :deep(.slot) {
   border-radius: 0.35cqw;
   background: linear-gradient(145deg, #6b3424, #3c1c12);
   box-shadow: inset 0 0 0.6cqw rgb(0 0 0 / 0.6), 0 0.15cqw 0.3cqw rgb(60 30 10 / 0.35);
 }
+.book-slot :deep(.is-clickable) { cursor: pointer; }
+.book-slot :deep(.slot-selected .slot) { outline: max(0.2cqw, 2px) solid #e0b060; outline-offset: max(0.12cqw, 1px); }
 .book-slot :deep(.slot-empty) { border: max(0.15cqw, 1.5px) solid #b8873e; }
 /* Icones Wowhead (56 px) agrandies dans des cases de 60 a 70 px : sans le filtre gouache (flou et tremble
    de pinceau), elles restent nettes ; juste un peu de contraste */

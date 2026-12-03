@@ -14,7 +14,14 @@ export const BOOK_TABS = [
 ] as const
 export type BookTab = typeof BOOK_TABS[number]['id']
 
-export interface BookNav { prev: RouteLocationRaw | null, next: RouteLocationRaw | null, prevLabel?: string, nextLabel?: string }
+export interface BookNav {
+  prev: RouteLocationRaw | null
+  next: RouteLocationRaw | null
+  prevLabel?: string
+  nextLabel?: string
+  /** Pied des deux pages : le chapitre a gauche, la section a droite */
+  foot?: [string, string]
+}
 export const useBookNav = () => useState<BookNav>('book-nav', () => ({ prev: null, next: null }))
 /** Derniere double page du registre ouverte : y revenir depuis une fiche */
 export const useRegistrePage = () => useState('book-registre-page', () => 0)

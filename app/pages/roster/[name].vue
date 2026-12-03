@@ -24,7 +24,8 @@ watchEffect(() => {
     prev: prev ? tabTo(prev.id) : { path: '/roster', query: registrePage.value ? { p: registrePage.value } : {} },
     prevLabel: prev ? prev.label : 'Registre de la guilde',
     next: next ? tabTo(next.id) : null,
-    nextLabel: next?.label
+    nextLabel: next?.label,
+    foot: [c.value.name, BOOK_TABS[i]!.label]
   }
 })
 useHead({ title: () => c.value.name })
@@ -132,14 +133,16 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 
     <!-- ===== BiS et butin : fenetre de personnage avec comparaison BiS au survol ===== -->
     <template v-else-if="tab === 'butin'">
-      <BookPage side="left" :scroll="false" title="Équipement et BiS">
-        <p class="bk-hint"><span class="text-gold-300">★</span> BiS à obtenir <span class="ml-2 text-green-400">✓</span> BiS porté. Survole une case pour comparer, clique pour la gérer.</p>
-        <FitScale :width="560">
-          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel" :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s" />
-        </FitScale>
-      </BookPage>
+      <!-- Meme page gauche que l'Apercu, cases comparees a la liste BiS -->
+      <CharacterBook
+        left-only
+        :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
+        :professions="[]" :fights="[]" :snapshots="[]" :awards="[]" :scan="lastScan"
+        :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s"
+      />
       <BookPage side="right">
         <div class="bk-bis-count">
+          <p class="bk-hint"><span class="text-gold-300">★</span> BiS à obtenir <span class="ml-2 text-green-400">✓</span> BiS porté<br>Survole une case pour comparer, clique pour la gérer.</p>
           <span class="bk-big">{{ bisDone }} / {{ data.bis.length }}</span>
           <span class="bk-label">BiS obtenus</span>
         </div>
@@ -406,7 +409,8 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 .bk-hint { margin-bottom: 0.8cqw; font-size: max(1cqw, 11px); font-style: italic; color: #6a4a2a; }
 .bk-label { font-size: max(0.85cqw, 10px); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6a4a2a; }
 .bk-big { font-size: max(2.6cqw, 22px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.bk-bis-count { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.8cqw; }
+.bk-bis-count { display: flex; align-items: baseline; gap: 0.8cqw; }
+.bk-bis-count .bk-hint { flex: 1; margin: 0; }
 .bk-box { padding: 0.8cqw; border: 1px solid rgb(90 55 25 / 0.3); border-radius: 0.4cqw; background: rgb(120 80 40 / 0.06); }
 .bk-advice { padding: 0.7cqw 0.8cqw; border-left: max(0.25cqw, 3px) solid #8b2a22; background: rgb(120 80 40 / 0.07); }
 .bk-num { display: flex; width: 1.7cqw; height: 1.7cqw; min-width: 18px; min-height: 18px; align-items: center; justify-content: center; border-radius: 9999px; font-weight: 800; color: #f1dcb4; background: #6b3424; }

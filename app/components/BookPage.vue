@@ -5,7 +5,8 @@
  * scroll : la page defile si le contenu depasse (sinon les infobulles des cases peuvent deborder du livre).
  */
 const props = withDefaults(defineProps<{ side: 'left' | 'right' | 'both', scroll?: boolean, title?: string }>(), { scroll: true })
-const RECTS = { left: [140, 78, 630, 850], right: [868, 78, 594, 850], both: [140, 78, 1322, 850] } as const
+// Le bas des pages (y > 915) est laisse au pied de page (chapitre, section)
+const RECTS = { left: [140, 78, 630, 835], right: [868, 78, 594, 835], both: [140, 78, 1322, 835] } as const
 const style = computed(() => {
   const [x, y, w, h] = RECTS[props.side]
   return { left: `${x / 15.86}%`, top: `${y / 9.92}%`, width: `${w / 15.86}%`, height: `${h / 9.92}%` }

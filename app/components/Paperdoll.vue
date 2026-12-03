@@ -25,7 +25,8 @@ const bisState = (slot: string) => {
 }
 
 const { classLabel, classColor } = useWow()
-const figure = computed(() => fullAvatarUrl(characterAvatar({ name: props.name, avatar: props.avatar, className: props.className, race: props.race })))
+const avatarId = computed(() => characterAvatar({ name: props.name, avatar: props.avatar, className: props.className, race: props.race }))
+const figure = computed(() => fullAvatarUrl(avatarId.value))
 
 const SLOTS: Record<string, { label: string, icon: string }> = {
   HEAD: { label: 'Tête', icon: 'i-game-icons-visored-helm' },
@@ -87,7 +88,7 @@ const accent = computed(() => classColor(props.className))
 
       <!-- Centre : le personnage en pied (version complete de son avatar), infos par-dessus en bas -->
       <div class="order-2 relative flex min-h-80 flex-col items-center justify-end overflow-hidden text-center rounded-md character-bg px-2 pb-4 pt-6">
-        <img :src="figure" alt="" aria-hidden="true" class="character-figure" draggable="false">
+        <img :src="figure" alt="" aria-hidden="true" class="character-figure" draggable="false" :style="{ height: `calc((100% - 0.5rem) * ${figureHeight(avatarId)})` }">
         <div class="character-info relative">
         <p class="mt-3 text-lg font-semibold" :style="{ color: accent }">{{ name }}</p>
         <p class="text-xs text-neutral-300">Niveau {{ level ?? '?' }} {{ race ? RACES[race] ?? race : '' }} {{ className ? classLabel(className) : '' }}</p>
@@ -122,7 +123,8 @@ const accent = computed(() => classColor(props.className))
 }
 .character-figure {
   position: absolute;
-  inset: 0.5rem 0.5rem 0;
+  left: 0.5rem;
+  bottom: 0;
   width: calc(100% - 1rem);
   height: calc(100% - 0.5rem);
   object-fit: contain;

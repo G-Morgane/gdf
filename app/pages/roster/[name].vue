@@ -3,7 +3,6 @@ import type { BisCompare } from '~/components/PaperdollSlot.vue'
 import { equipSlots } from '~~/server/utils/loot'
 
 const route = useRoute()
-const router = useRouter()
 const { data, error, refresh } = await useFetch(`/api/characters/${route.params.name}`)
 const avatarOpen = ref(false)
 const toast = useToast()
@@ -11,17 +10,24 @@ const { formatDate } = useWow()
 if (error.value) throw createError({ statusCode: 404, statusMessage: 'Personnage inconnu' })
 const c = computed(() => data.value!.character)
 
-// Onglets facon fenetre de personnage, l'onglet actif est garde dans l'URL (?tab=combats)
-const TABS = [
-  { id: 'apercu', label: 'Aperçu', icon: 'i-game-icons-visored-helm' },
-  { id: 'butin', label: 'BiS et butin', icon: 'i-game-icons-chest' },
-  { id: 'donjons', label: 'Donjons', icon: 'i-game-icons-dungeon-gate' },
-  { id: 'combats', label: 'Combats', icon: 'i-game-icons-crossed-swords' }
-] as const
-const tab = computed({
-  get: () => TABS.some(t => t.id === route.query.tab) ? route.query.tab as string : 'apercu',
-  set: v => router.replace({ query: { ...route.query, tab: v === 'apercu' ? undefined : v } })
+// Chaque onglet est une double page du livre (pages/roster.vue), l'onglet est garde dans l'URL (?tab=combats).
+// Les coins tournent d'un onglet a l'autre ; avant l'Apercu, on revient au registre.
+const tab = computed<BookTab>(() => BOOK_TABS.find(t => t.id === route.query.tab)?.id ?? 'apercu')
+const nav = useBookNav()
+const registrePage = useRegistrePage()
+const tabTo = (id: BookTab) => ({ path: `/roster/${route.params.name}`, query: id === 'apercu' ? {} : { tab: id } })
+watchEffect(() => {
+  const i = BOOK_TABS.findIndex(t => t.id === tab.value)
+  const prev = BOOK_TABS[i - 1]
+  const next = BOOK_TABS[i + 1]
+  nav.value = {
+    prev: prev ? tabTo(prev.id) : { path: '/roster', query: registrePage.value ? { p: registrePage.value } : {} },
+    prevLabel: prev ? prev.label : 'Registre de la guilde',
+    next: next ? tabTo(next.id) : null,
+    nextLabel: next?.label
+  }
 })
+useHead({ title: () => c.value.name })
 
 const byProfession = computed(() => {
   const out: Record<string, string[]> = {}
@@ -105,7 +111,8 @@ const lastScan = computed(() => {
     at: s.takenAt,
     ago: timeAgo(s.takenAt),
     source: SCAN_SOURCE_LABELS[s.source] ?? s.source,
-    freshness: days < 2 ? 'fresh' : days < 7 ? 'ok' : 'stale'
+    freshness: days < 2 ? 'fresh' : days < 7 ? 'ok' : 'stale',
+    title: `Stuff scanné le ${formatDate(s.takenAt)}, ${SCAN_SOURCE_LABELS[s.source] ?? s.source}. Fiche mise à jour le ${formatDate(c.value.updatedAt)}.`
   }
 })
 
@@ -114,375 +121,296 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 </script>
 
 <template>
-  <div v-if="data" class="space-y-4">
-    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-      <!-- Avatar : cliquable pour le changer si on peut modifier le perso -->
-      <button v-if="data.canEdit" type="button" class="group relative self-center" aria-label="Changer d'avatar" @click="avatarOpen = true">
-        <CharacterAvatar :character="c" :size="64" />
-        <span class="absolute inset-0 flex items-center justify-center rounded-md bg-black/55 opacity-0 transition-opacity group-hover:opacity-100">
-          <UIcon name="i-lucide-image-plus" class="size-5 text-white" />
-        </span>
-      </button>
-      <CharacterAvatar v-else :character="c" :size="64" class="self-center" />
-      <AvatarPicker v-model:open="avatarOpen" :character="c" @select="avatar => patchProfile({ avatar })" />
-      <h1 class="text-3xl font-bold">{{ c.name }}</h1>
-      <ClassBadge :class-name="c.className" />
-      <span v-if="c.specName" class="text-neutral-300">{{ c.specName }}</span>
-      <UBadge v-if="!c.isMain" color="neutral" variant="subtle">Reroll</UBadge>
-      <span class="text-neutral-500">Niveau {{ c.level ?? '?' }}, {{ c.guildRank ?? 'rang inconnu' }}</span>
-      <span
-        class="scan-info ml-auto self-center" :class="`is-${lastScan?.freshness ?? 'never'}`"
-        :title="lastScan ? `Stuff scanné le ${formatDate(lastScan.at)}, ${lastScan.source}. Fiche mise à jour le ${formatDate(c.updatedAt)}.` : `Fiche mise à jour le ${formatDate(c.updatedAt)}.`"
-      >
-        <UIcon name="i-game-icons-magnifying-glass" class="size-4 shrink-0" />
-        <template v-if="lastScan">Dernier scan <b>{{ lastScan.ago }}</b> <span class="scan-source">{{ lastScan.source }}</span></template>
-        <template v-else>Stuff jamais scanné</template>
-      </span>
-    </div>
+  <div v-if="data">
+    <!-- ===== Apercu ===== -->
+    <CharacterBook
+      v-if="tab === 'apercu'"
+      :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
+      :professions="data.professions" :fights="data.recentFights" :snapshots="data.snapshots" :awards="data.awards"
+      :scan="lastScan" :can-edit-avatar="data.canEdit" @avatar="avatarOpen = true"
+    />
 
-    <div class="flex gap-1 border-b border-accented">
-      <button
-        v-for="t in TABS" :key="t.id" type="button"
-        class="wow-tab flex items-center gap-2 px-4 py-2 text-sm"
-        :class="tab === t.id && 'wow-tab-active'"
-        @click="tab = t.id"
-      >
-        <UIcon :name="t.icon" class="size-5" />{{ t.label }}
-      </button>
-    </div>
-
-    <!-- Apercu : equipement, metiers, resultats -->
-    <!-- @container : le livre s'affiche des que la fiche a 700 px de large (textes en cqw, avec un plancher de lisibilite) -->
-    <div v-show="tab === 'apercu'" class="@container space-y-4">
-      <!-- Assez de place : livre ouvert sur une table de la taverne -->
-      <CharacterBook
-        class="hidden @min-[700px]:block"
-        :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
-        :professions="data.professions" :fights="data.recentFights" :snapshots="data.snapshots" :awards="data.awards"
-      />
-      <!-- Sinon : fenetre de personnage et cartes -->
-      <div class="grid gap-4 @min-[700px]:hidden">
-        <UCard class="xl:col-span-3" :ui="{ body: 'p-0 sm:p-0' }">
-          <template #header>
-            <div class="flex items-baseline justify-between gap-3">
-              <span>Équipement</span>
-              <span v-if="lastScan" class="font-sans text-xs font-normal text-neutral-400" :title="formatDate(lastScan.at)">scanné le {{ formatDate(lastScan.at) }}</span>
-            </div>
-          </template>
-          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel" />
-        </UCard>
-
-        <div class="xl:col-span-2 space-y-4">
-          <UCard>
-            <template #header><span>Résultats en raid</span></template>
-            <div v-if="lastRaid" class="grid grid-cols-2 gap-3 text-center">
-              <div class="rounded-md border border-default bg-muted p-3">
-                <p class="text-[11px] uppercase tracking-wider text-neutral-500">Dernier raid</p>
-                <p class="text-4xl font-bold"><ParseBadge :value="lastRaid.avgParse" /></p>
-                <p class="text-xs text-neutral-500">meilleur <ParseBadge :value="lastRaid.bestParse" /></p>
-                <p v-if="trend != null" class="mt-1 text-xs" :class="trend >= 0 ? 'text-green-500' : 'text-red-500'">{{ trend >= 0 ? '▲' : '▼' }} {{ Math.abs(trend) }} vs raid précédent</p>
-              </div>
-              <div class="rounded-md border border-default bg-muted p-3">
-                <p class="text-[11px] uppercase tracking-wider text-neutral-500">Moyenne</p>
-                <p class="text-4xl font-bold"><ParseBadge :value="avgParse" /></p>
-                <p class="text-xs text-neutral-500">record <ParseBadge :value="bestParse" /></p>
-                <p class="mt-1 text-xs text-neutral-500">sur {{ perfs.length }} raid(s)</p>
-              </div>
-              <p class="col-span-2 text-sm">
-                <NuxtLink :to="`/logs/${lastRaid.reportCode}`" class="text-gold-300 hover:underline">{{ lastRaid.title }}</NuxtLink>
-                <span class="text-neutral-500">, {{ formatDate(lastRaid.startAt) }}</span>
-                <span v-if="data.lastRaidRank" class="block text-neutral-400">
-                  {{ data.lastRaidRank.rank }}<sup>{{ data.lastRaidRank.rank === 1 ? 'er' : 'e' }}</sup> sur {{ data.lastRaidRank.of }} {{ data.lastRaidRank.metric === 'hps' ? 'soigneurs' : 'joueurs DPS' }} de la guilde
-                </span>
-              </p>
-            </div>
-            <p v-else class="text-sm text-neutral-500">Aucun raid loggé pour l'instant.</p>
-            <table v-if="perfs.length > 1" class="mt-4 w-full text-sm">
-              <thead class="text-left"><tr><th class="py-1">Raid</th><th class="text-right">Parse</th><th class="text-right">Meilleur</th><th class="text-right">Morts</th></tr></thead>
-              <tbody>
-                <tr v-for="p in perfs" :key="p.reportCode" class="border-t border-default">
-                  <td class="py-1"><NuxtLink :to="`/logs/${p.reportCode}`" class="hover:underline">{{ p.title }}</NuxtLink><p class="text-xs text-neutral-500">{{ formatDate(p.startAt) }}</p></td>
-                  <td class="text-right"><ParseBadge :value="p.avgParse" /></td>
-                  <td class="text-right"><ParseBadge :value="p.bestParse" /></td>
-                  <td class="text-right tabular-nums">{{ p.deaths }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </UCard>
-
-          <UCard>
-            <template #header><span>Métiers</span></template>
-            <ul v-if="data.professions.length" class="space-y-2">
-              <li v-for="p in data.professions" :key="p.id">
-                <div class="flex justify-between text-sm"><span>{{ p.name }}</span><span class="tabular-nums">{{ p.skill }} / {{ p.maxSkill }}</span></div>
-                <UProgress :model-value="p.skill" :max="p.maxSkill || 1" size="sm" />
-              </li>
-            </ul>
-            <p v-else class="text-neutral-500">Pas de métier importé.</p>
-          </UCard>
+    <!-- ===== BiS et butin : fenetre de personnage avec comparaison BiS au survol ===== -->
+    <template v-else-if="tab === 'butin'">
+      <BookPage side="left" :scroll="false" title="Équipement et BiS">
+        <p class="bk-hint"><span class="text-gold-300">★</span> BiS à obtenir <span class="ml-2 text-green-400">✓</span> BiS porté. Survole une case pour comparer, clique pour la gérer.</p>
+        <FitScale :width="560">
+          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel" :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s" />
+        </FitScale>
+      </BookPage>
+      <BookPage side="right">
+        <div class="bk-bis-count">
+          <span class="bk-big">{{ bisDone }} / {{ data.bis.length }}</span>
+          <span class="bk-label">BiS obtenus</span>
         </div>
-      </div>
+        <section v-if="selectedSlot" class="bk-sec">
+          <h3 class="bk-h">
+            {{ GEAR_SLOT_LABELS[selectedSlot] }}
+            <UButton icon="i-lucide-x" size="xs" variant="ghost" color="neutral" class="ml-auto" title="Toutes les cases" @click="selectedSlot = null" />
+          </h3>
+          <p class="bk-label">Équipé</p>
+          <GearEditor :name="c.name" :equipment="c.equipment" :can-edit="data.canEdit" :slots="[selectedSlot]" @changed="refresh" />
+          <p class="bk-label mt-3">BiS pour cette case</p>
+          <BisEditor :character-id="c.id" :entries="slotEntries" :can-edit="data.canEdit" compact hide-progress @changed="refresh" />
+        </section>
+        <section v-else class="bk-sec">
+          <h3 class="bk-h">Liste BiS</h3>
+          <BisEditor :character-id="c.id" :entries="data.bis" :can-edit="data.canEdit" compact @changed="refresh" />
+        </section>
+        <section class="bk-sec">
+          <h3 class="bk-h">Butin reçu <span class="bk-count">{{ data.awards.length }}</span></h3>
+          <ul v-if="data.awards.length" class="space-y-1">
+            <li v-for="aw in data.awards" :key="aw.id" class="flex justify-between gap-2">
+              <span><ItemName :id="aw.item.id" :name="aw.item.name" :quality="aw.item.quality" /> <span class="bk-muted">{{ AWARD_KINDS[aw.kind] ?? aw.kind }}</span></span>
+              <span class="bk-muted whitespace-nowrap">{{ formatDate(aw.awardedAt) }}</span>
+            </li>
+          </ul>
+          <p v-else class="bk-muted">Rien reçu pour l'instant.</p>
+        </section>
+      </BookPage>
+    </template>
 
-      <!-- Avec le livre : il ne montre que les deux derniers raids, l'historique complet vient ici -->
-      <UCard v-if="perfs.length > 1" class="hidden @min-[700px]:block">
-        <template #header><span>Historique des raids</span></template>
-        <table class="w-full text-sm">
-          <thead class="text-left"><tr><th class="py-1">Raid</th><th class="text-right">Parse</th><th class="text-right">Meilleur</th><th class="text-right">Morts</th></tr></thead>
-          <tbody>
-            <tr v-for="p in perfs" :key="p.reportCode" class="border-t border-default">
-              <td class="py-1"><NuxtLink :to="`/logs/${p.reportCode}`" class="hover:underline">{{ p.title }}</NuxtLink><span class="ml-2 text-xs text-neutral-500">{{ formatDate(p.startAt) }}</span></td>
-              <td class="text-right"><ParseBadge :value="p.avgParse" /></td>
-              <td class="text-right"><ParseBadge :value="p.bestParse" /></td>
-              <td class="text-right tabular-nums">{{ p.deaths }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </UCard>
-
-      <UCard v-if="Object.keys(byProfession).length">
-        <template #header><span>Recettes connues</span></template>
-        <div class="grid gap-4 md:grid-cols-2">
-          <div v-for="(list, prof) in byProfession" :key="prof">
-            <h3 class="mb-1 text-sm font-semibold text-highlighted">{{ prof }} ({{ list.length }})</h3>
-            <ul class="text-sm columns-2 gap-4">
-              <li v-for="r in list" :key="r">{{ r }}</li>
-            </ul>
-          </div>
+    <!-- ===== Donjons : profil de raid a gauche, donjons prioritaires a droite ===== -->
+    <template v-else-if="tab === 'donjons'">
+      <BookPage side="left" title="Profil de raid">
+        <div class="space-y-3">
+          <UFormField label="Classe"><USelect :model-value="c.className ?? undefined" :items="classItems" :disabled="!data.canEdit" placeholder="Choisir" class="w-52" @update:model-value="v => patchProfile({ className: v, specName: null })" /></UFormField>
+          <UFormField label="Spécialisation"><USelect :model-value="c.specName ?? undefined" :items="specItems" :disabled="!data.canEdit || !c.className" placeholder="Choisir" class="w-52" @update:model-value="v => patchProfile({ specName: v })" /></UFormField>
+          <UCheckbox :model-value="c.isMain" :disabled="!data.canEdit" label="Personnage principal" @update:model-value="v => patchProfile({ isMain: !!v })" />
         </div>
-      </UCard>
+        <p class="bk-muted mt-6">La spécialisation choisit la liste BiS Wowhead qui classe les donjons de la page d'en face.</p>
+      </BookPage>
+      <BookPage side="right" title="Donjons à faire">
+        <DungeonPriorities :name="c.name" :character-id="c.id" :can-edit="data.canEdit" :spec-name="c.specName" @changed="refresh" />
+      </BookPage>
+    </template>
 
-      <UCard v-if="data.snapshots.length > 1" :class="data.snapshots.length <= 3 && '@min-[700px]:hidden'">
-        <template #header><span>Évolution</span></template>
-        <table class="w-full text-sm">
-          <thead><tr class="text-left"><th>Date</th><th>Niveau</th><th>iLvl</th><th>Source</th></tr></thead>
-          <tbody>
-            <tr v-for="s in data.snapshots" :key="s.id" class="border-t border-default">
-              <td class="py-1">{{ formatDate(s.takenAt) }}</td><td>{{ s.level ?? '' }}</td><td>{{ s.averageItemLevel ? Math.round(s.averageItemLevel) : '' }}</td><td>{{ s.source }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </UCard>
-    </div>
-
-    <!-- BiS et butin : fenetre de personnage avec comparaison BiS au survol -->
-    <div v-if="tab === 'butin'" class="space-y-4">
-      <div class="wow-panel flex flex-wrap items-end gap-4 rounded-lg px-4 py-3">
-        <UFormField label="Classe"><USelect :model-value="c.className ?? undefined" :items="classItems" :disabled="!data.canEdit" placeholder="Choisir" class="w-44" @update:model-value="v => patchProfile({ className: v, specName: null })" /></UFormField>
-        <UFormField label="Spécialisation"><USelect :model-value="c.specName ?? undefined" :items="specItems" :disabled="!data.canEdit || !c.className" placeholder="Choisir" class="w-48" @update:model-value="v => patchProfile({ specName: v })" /></UFormField>
-        <UCheckbox :model-value="c.isMain" :disabled="!data.canEdit" label="Personnage principal" class="pb-2" @update:model-value="v => patchProfile({ isMain: !!v })" />
-        <div class="ml-auto pb-1 text-right">
-          <p class="text-2xl font-bold tabular-nums text-gold-300">{{ bisDone }} / {{ data.bis.length }}</p>
-          <p class="text-[11px] uppercase tracking-wider text-neutral-500">BiS obtenus</p>
-        </div>
-      </div>
-
-      <div class="grid gap-4 xl:grid-cols-5">
-        <UCard class="xl:col-span-3" :ui="{ body: 'p-0 sm:p-0' }">
-          <template #header>
-            <div class="flex flex-wrap items-center gap-3">
-              <span>Équipement et BiS</span>
-              <span class="text-xs normal-case text-neutral-400"><span class="text-gold-300">★</span> BiS à obtenir <span class="ml-2 text-green-400">✓</span> BiS porté</span>
-            </div>
-          </template>
-          <Paperdoll :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel" :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s">
-            <p class="mt-3 max-w-44 text-[11px] text-neutral-500">Survole une case pour comparer ton objet à ton BiS, clique pour la gérer.</p>
-          </Paperdoll>
-        </UCard>
-
-        <div class="space-y-4 xl:col-span-2">
-          <UCard v-if="selectedSlot">
-            <template #header>
+    <!-- ===== Combats : analyse a gauche, detail des raids a droite ===== -->
+    <template v-else-if="tab === 'combats'">
+      <BookPage side="left" title="Pour progresser">
+        <p v-if="!a" class="bk-muted">Aucun combat loggé pour l'instant.</p>
+        <template v-else>
+          <p class="bk-muted mb-2">Sur les {{ a.reports }} derniers raids ({{ a.fights }} combats).</p>
+          <ol v-if="a.top.length" class="space-y-3">
+            <li v-for="(t, i) in a.top" :key="t.rule" class="bk-advice">
               <div class="flex items-center gap-2">
-                <span>{{ GEAR_SLOT_LABELS[selectedSlot] }}</span>
-                <UButton icon="i-lucide-x" size="xs" variant="ghost" color="neutral" class="ml-auto" title="Toutes les cases" @click="selectedSlot = null" />
-              </div>
-            </template>
-            <div class="space-y-4">
-              <div>
-                <p class="mb-1 text-[11px] uppercase tracking-wider text-neutral-500">Équipé</p>
-                <GearEditor :name="c.name" :equipment="c.equipment" :can-edit="data.canEdit" :slots="[selectedSlot]" @changed="refresh" />
-              </div>
-              <div>
-                <p class="mb-1 text-[11px] uppercase tracking-wider text-neutral-500">BiS pour cette case</p>
-                <BisEditor :character-id="c.id" :entries="slotEntries" :can-edit="data.canEdit" compact hide-progress @changed="refresh" />
-              </div>
-            </div>
-          </UCard>
-          <UCard v-else>
-            <template #header><span>Liste BiS</span></template>
-            <BisEditor :character-id="c.id" :entries="data.bis" :can-edit="data.canEdit" compact @changed="refresh" />
-          </UCard>
-
-          <UCard>
-            <template #header><span>Butin reçu</span><span class="ml-2 text-neutral-500">{{ data.awards.length }}</span></template>
-            <ul v-if="data.awards.length" class="space-y-1 text-sm">
-              <li v-for="aw in data.awards" :key="aw.id" class="flex justify-between gap-2">
-                <span><ItemName :id="aw.item.id" :name="aw.item.name" :quality="aw.item.quality" /> <span class="text-xs text-neutral-500">{{ AWARD_KINDS[aw.kind] ?? aw.kind }}</span></span>
-                <span class="text-neutral-500">{{ formatDate(aw.awardedAt) }}</span>
-              </li>
-            </ul>
-            <p v-else class="text-sm text-neutral-500">Rien reçu pour l'instant.</p>
-          </UCard>
-        </div>
-      </div>
-    </div>
-
-    <DungeonPriorities v-if="tab === 'donjons'" :name="c.name" :character-id="c.id" :can-edit="data.canEdit" :spec-name="c.specName" @changed="refresh" />
-
-    <!-- Combats : analyses detaillees -->
-    <div v-show="tab === 'combats'" class="space-y-4">
-      <p v-if="!a" class="text-neutral-500">Aucun combat loggé pour l'instant.</p>
-      <template v-else>
-        <UCard>
-          <template #header>
-            <div class="flex flex-wrap items-baseline gap-2">
-              <span>Top 3 pour progresser</span>
-              <span class="text-sm text-neutral-500">sur les {{ a.reports }} derniers raids ({{ a.fights }} combats)</span>
-            </div>
-          </template>
-          <ol v-if="a.top.length" class="grid gap-4 md:grid-cols-3">
-            <li v-for="(t, i) in a.top" :key="t.rule" class="space-y-2 rounded-md border border-default bg-muted p-3">
-              <div class="flex items-center gap-2">
-                <span class="flex size-6 items-center justify-center rounded-full bg-accented text-xs font-semibold text-highlighted">{{ i + 1 }}</span>
+                <span class="bk-num">{{ i + 1 }}</span>
                 <SeverityBadge :severity="t.severity" />
-                <span class="ml-auto text-xs text-neutral-500" title="Gain estimé à corriger ce point">impact {{ t.impact }}</span>
+                <span class="bk-muted ml-auto" title="Gain estimé à corriger ce point">impact {{ t.impact }}</span>
               </div>
-              <p class="text-sm font-semibold text-gold-200">{{ t.message }}</p>
-              <p class="text-sm text-neutral-300">{{ t.tip }}</p>
+              <p class="font-bold">{{ t.message }}</p>
+              <p>{{ t.tip }}</p>
             </li>
           </ol>
-          <p v-else class="text-sm text-neutral-500">Rien de majeur à corriger sur la période, continuer comme ça.</p>
-        </UCard>
+          <p v-else class="bk-muted">Rien de majeur à corriger sur la période, continuer comme ça.</p>
 
-        <div class="grid gap-4 lg:grid-cols-3">
-          <UCard>
-            <template #header><span>Consommables</span></template>
+          <section class="bk-sec">
+            <h3 class="bk-h">Consommables</h3>
             <div class="space-y-3">
               <RateBar label="Flacon ou élixirs" :value="a.summary.consumables.elixirs" />
               <RateBar label="Nourriture" :value="a.summary.consumables.food" />
               <RateBar label="Huile, pierre ou poison" :value="a.summary.consumables.weapon" />
               <RateBar label="Potion sur les kills longs" :value="a.summary.consumables.potionOnLongKills" :good="0.75" :warn="0.5" :hint="`${a.summary.consumables.potionsUsed} potion(s) ou rune(s) sur ${a.summary.consumables.longKills} kill(s) de plus de 90 s`" />
             </div>
-          </UCard>
-
-          <UCard>
-            <template #header><span>Gameplay</span></template>
+          </section>
+          <section class="bk-sec">
+            <h3 class="bk-h">Gameplay</h3>
             <div class="space-y-3">
               <RateBar v-if="perfs[0]?.metric === 'dps'" label="Temps d'activité" :value="a.summary.avgActive == null ? null : a.summary.avgActive / 100" :good="0.85" :warn="0.75" />
               <RateBar v-for="cd in a.summary.cooldowns" :key="cd.name" :label="cd.label" :value="cd.usage" :good="0.85" :warn="0.65" :hint="`${cd.casts} utilisation(s) sur ${cd.possible} possibles`" />
-              <p v-if="!a.summary.cooldowns.length" class="text-sm text-neutral-500">Aucun cooldown majeur suivi pour cette classe.</p>
-              <div v-if="a.summary.avoidable" class="flex justify-between text-sm">
+              <p v-if="!a.summary.cooldowns.length" class="bk-muted">Aucun cooldown majeur suivi pour cette classe.</p>
+              <div v-if="a.summary.avoidable" class="flex justify-between">
                 <span>Dégâts évitables</span>
-                <span class="tabular-nums" :class="a.summary.avoidable.ratio >= 1.5 ? 'text-red-500' : a.summary.avoidable.ratio > 1.1 ? 'text-amber-500' : 'text-green-500'">{{ a.summary.avoidable.ratio.toFixed(1).replace('.', ',') }} × la médiane du raid</span>
+                <span class="tabular-nums" :class="a.summary.avoidable.ratio >= 1.5 ? 'text-red-500' : a.summary.avoidable.ratio > 1.1 ? 'text-amber-700' : 'text-green-500'">{{ a.summary.avoidable.ratio.toFixed(1).replace('.', ',') }} × la médiane du raid</span>
               </div>
-              <div v-if="a.summary.overheal != null" class="flex justify-between text-sm">
+              <div v-if="a.summary.overheal != null" class="flex justify-between">
                 <span>Overheal moyen</span>
-                <span class="tabular-nums" :class="a.summary.overheal > 35 && 'text-amber-500'">{{ Math.round(a.summary.overheal) }} %</span>
+                <span class="tabular-nums" :class="a.summary.overheal > 35 && 'text-amber-700'">{{ Math.round(a.summary.overheal) }} %</span>
               </div>
             </div>
-          </UCard>
-
-          <UCard>
-            <template #header><span>Morts</span><span class="ml-2 text-neutral-500">{{ a.summary.deaths }} sur {{ a.summary.fights }} combats</span></template>
-            <p v-if="!a.summary.deaths" class="text-sm text-neutral-500">Aucune mort, bravo.</p>
+          </section>
+          <section class="bk-sec">
+            <h3 class="bk-h">Morts <span class="bk-count">{{ a.summary.deaths }} sur {{ a.summary.fights }} combats</span></h3>
+            <p v-if="!a.summary.deaths" class="bk-muted">Aucune mort, bravo.</p>
             <template v-else>
-              <p class="mb-2 text-sm">{{ a.summary.earlyDeaths }} avant la moitié du combat</p>
-              <ul class="space-y-1 text-sm">
-                <li v-for="d in a.summary.deathsByAbility" :key="d.ability" class="flex justify-between"><span>{{ d.ability }}</span><span class="tabular-nums text-red-400">{{ d.count }}</span></li>
+              <p class="mb-2">{{ a.summary.earlyDeaths }} avant la moitié du combat</p>
+              <ul class="space-y-1">
+                <li v-for="d in a.summary.deathsByAbility" :key="d.ability" class="flex justify-between"><span>{{ d.ability }}</span><span class="tabular-nums text-red-500">{{ d.count }}</span></li>
               </ul>
             </template>
-          </UCard>
-        </div>
+          </section>
+        </template>
+      </BookPage>
 
-        <UCard v-if="bosses.length">
-          <template #header><span>Parses par boss</span></template>
-          <table class="w-full text-sm">
-            <thead class="text-left"><tr><th class="py-1">Boss</th><th>Évolution</th><th class="text-right">Moyenne</th><th class="text-right">Dernier</th><th class="text-right">Meilleur</th></tr></thead>
-            <tbody>
-              <tr v-for="b in bosses" :key="b.name" class="border-t border-default">
-                <td class="py-1.5">{{ b.name }}</td>
-                <td><Sparkline :values="b.values" /></td>
-                <td class="text-right"><ParseBadge :value="b.avg" /></td>
-                <td class="text-right"><ParseBadge :value="b.last" /></td>
-                <td class="text-right"><ParseBadge :value="b.best" /></td>
-              </tr>
-            </tbody>
-          </table>
-        </UCard>
-
-        <UCard v-for="g in fightsByReport" :key="g.reportCode">
-          <template #header>
-            <div class="flex flex-wrap items-baseline gap-2">
-              <NuxtLink :to="`/logs/${g.reportCode}`" class="hover:underline">{{ g.title }}</NuxtLink>
-              <span class="text-sm text-neutral-500">{{ formatDate(g.startAt) }}</span>
-            </div>
-          </template>
-          <div class="overflow-x-auto">
-            <table class="w-full text-sm [&_td]:px-1.5 [&_th]:px-1.5 [&_th]:whitespace-nowrap">
-              <thead class="text-left">
-                <tr>
-                  <th class="py-1">Boss</th><th>Issue</th><th class="text-right">Durée</th><th class="text-right">Parse</th><th class="text-right">Actif</th>
-                  <th class="text-right" title="Usage des cooldowns majeurs">CD</th><th class="text-right" title="Dégâts évitables vs médiane du raid">Évit.</th>
-                  <th class="text-center" title="Flacon ou élixirs, nourriture, arme, potions">Conso</th><th>Morts</th>
-                </tr>
-              </thead>
+      <BookPage side="right" title="Raids loggés">
+        <p v-if="!a" class="bk-muted">Rien à montrer pour l'instant.</p>
+        <template v-else>
+          <section v-if="bosses.length" class="bk-sec">
+            <h3 class="bk-h">Parses par boss</h3>
+            <table class="bk-table">
+              <thead><tr><th>Boss</th><th>Évolution</th><th class="text-right">Moy.</th><th class="text-right">Dernier</th><th class="text-right">Meilleur</th></tr></thead>
               <tbody>
-                <tr v-for="f in g.fights" :key="f.id" class="border-t border-default">
-                  <td class="py-1.5 whitespace-nowrap">{{ f.encounterName }}</td>
-                  <td :class="f.kill ? 'text-green-500' : 'text-red-500'">{{ f.kill ? 'Kill' : 'Wipe' }}</td>
-                  <td class="text-right tabular-nums">{{ fmtSec(f.durationSec) }}</td>
-                  <td class="text-right"><ParseBadge :value="f.parsePercent" /></td>
-                  <td class="text-right tabular-nums" :class="f.activePercent != null && f.activePercent < 85 && 'text-amber-500'">{{ f.activePercent ?? '' }}{{ f.activePercent != null ? ' %' : '' }}</td>
-                  <td class="text-right tabular-nums" :class="f.cooldownUsage != null && f.cooldownUsage < 70 && 'text-amber-500'">{{ f.cooldownUsage != null ? `${f.cooldownUsage} %` : '' }}</td>
-                  <td class="text-right tabular-nums" :class="f.avoidRatio != null && f.avoidRatio >= 1.5 && 'text-red-500'">{{ f.avoidRatio != null ? `${String(f.avoidRatio).replace('.', ',')}×` : '' }}</td>
-                  <td class="text-center whitespace-nowrap">
-                    <template v-if="f.consumables">
-                      <UIcon name="i-game-icons-potion-ball" class="size-4 align-middle" :class="ok(f.consumables.flask || (f.consumables.battleElixir && f.consumables.guardianElixir))" title="Flacon ou élixirs" />
-                      <UIcon name="i-game-icons-meat" class="ml-1 size-4 align-middle" :class="ok(f.consumables.food)" title="Nourriture" />
-                      <UIcon name="i-game-icons-stone-sphere" class="ml-1 size-4 align-middle" :class="ok(f.consumables.weapon)" title="Huile, pierre ou poison" />
-                      <span class="ml-1 text-xs tabular-nums text-neutral-400" title="Potions et runes utilisées">{{ f.consumables.potions + f.consumables.protection }}</span>
-                    </template>
-                  </td>
-                  <td class="text-xs">
-                    <span v-for="(d, i) in f.deathEvents" :key="i" class="block whitespace-nowrap text-red-400">{{ fmtSec(d.atSec) }} {{ d.ability }}</span>
-                  </td>
+                <tr v-for="b in bosses" :key="b.name">
+                  <td>{{ b.name }}</td>
+                  <td><Sparkline :values="b.values" /></td>
+                  <td class="text-right"><ParseBadge :value="b.avg" /></td>
+                  <td class="text-right"><ParseBadge :value="b.last" /></td>
+                  <td class="text-right"><ParseBadge :value="b.best" /></td>
                 </tr>
               </tbody>
             </table>
-          </div>
-        </UCard>
+          </section>
 
-        <UCard>
-          <template #header><span>Historique des conseils</span></template>
-          <ul v-if="data.advice.length" class="space-y-2 text-sm">
-            <li v-for="ad in data.advice" :key="ad.id" class="flex gap-2"><SeverityBadge :severity="ad.severity" /><span>{{ ad.message }}</span></li>
-          </ul>
-          <p v-else class="text-sm text-neutral-500">Rien à signaler.</p>
-        </UCard>
-      </template>
-    </div>
+          <section v-for="g in fightsByReport" :key="g.reportCode" class="bk-sec">
+            <h3 class="bk-h">
+              <NuxtLink :to="`/logs/${g.reportCode}`" class="hover:underline">{{ g.title }}</NuxtLink>
+              <span class="bk-count">{{ formatDate(g.startAt) }}</span>
+            </h3>
+            <div class="overflow-x-auto">
+              <table class="bk-table">
+                <thead>
+                  <tr>
+                    <th>Boss</th><th>Issue</th><th class="text-right">Durée</th><th class="text-right">Parse</th><th class="text-right">Actif</th>
+                    <th class="text-right" title="Usage des cooldowns majeurs">CD</th><th class="text-right" title="Dégâts évitables vs médiane du raid">Évit.</th>
+                    <th class="text-center" title="Flacon ou élixirs, nourriture, arme, potions">Conso</th><th>Morts</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr v-for="f in g.fights" :key="f.id">
+                    <td class="whitespace-nowrap">{{ f.encounterName }}</td>
+                    <td :class="f.kill ? 'text-green-500' : 'text-red-500'">{{ f.kill ? 'Kill' : 'Wipe' }}</td>
+                    <td class="text-right tabular-nums">{{ fmtSec(f.durationSec) }}</td>
+                    <td class="text-right"><ParseBadge :value="f.parsePercent" /></td>
+                    <td class="text-right tabular-nums" :class="f.activePercent != null && f.activePercent < 85 && 'text-amber-700'">{{ f.activePercent ?? '' }}{{ f.activePercent != null ? ' %' : '' }}</td>
+                    <td class="text-right tabular-nums" :class="f.cooldownUsage != null && f.cooldownUsage < 70 && 'text-amber-700'">{{ f.cooldownUsage != null ? `${f.cooldownUsage} %` : '' }}</td>
+                    <td class="text-right tabular-nums" :class="f.avoidRatio != null && f.avoidRatio >= 1.5 && 'text-red-500'">{{ f.avoidRatio != null ? `${String(f.avoidRatio).replace('.', ',')}×` : '' }}</td>
+                    <td class="text-center whitespace-nowrap">
+                      <template v-if="f.consumables">
+                        <UIcon name="i-game-icons-potion-ball" class="size-4 align-middle" :class="ok(f.consumables.flask || (f.consumables.battleElixir && f.consumables.guardianElixir))" title="Flacon ou élixirs" />
+                        <UIcon name="i-game-icons-meat" class="ml-1 size-4 align-middle" :class="ok(f.consumables.food)" title="Nourriture" />
+                        <UIcon name="i-game-icons-stone-sphere" class="ml-1 size-4 align-middle" :class="ok(f.consumables.weapon)" title="Huile, pierre ou poison" />
+                        <span class="bk-muted ml-1 tabular-nums" title="Potions et runes utilisées">{{ f.consumables.potions + f.consumables.protection }}</span>
+                      </template>
+                    </td>
+                    <td>
+                      <span v-for="(d, i) in f.deathEvents" :key="i" class="block whitespace-nowrap text-red-500">{{ fmtSec(d.atSec) }} {{ d.ability }}</span>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="bk-sec">
+            <h3 class="bk-h">Historique des conseils</h3>
+            <ul v-if="data.advice.length" class="space-y-2">
+              <li v-for="ad in data.advice" :key="ad.id" class="flex gap-2"><SeverityBadge :severity="ad.severity" /><span>{{ ad.message }}</span></li>
+            </ul>
+            <p v-else class="bk-muted">Rien à signaler.</p>
+          </section>
+        </template>
+      </BookPage>
+    </template>
+
+    <!-- ===== Carnet : resultats en raid, historique, releves et recettes ===== -->
+    <template v-else-if="tab === 'carnet'">
+      <BookPage side="left" title="Résultats en raid">
+        <template v-if="lastRaid">
+          <div class="grid grid-cols-2 gap-3 text-center">
+            <div class="bk-box">
+              <p class="bk-label">Dernier raid</p>
+              <p class="bk-big"><ParseBadge :value="lastRaid.avgParse" /></p>
+              <p class="bk-muted">meilleur <ParseBadge :value="lastRaid.bestParse" /></p>
+              <p v-if="trend != null" class="mt-1" :class="trend >= 0 ? 'text-green-500' : 'text-red-500'">{{ trend >= 0 ? '▲' : '▼' }} {{ Math.abs(trend) }} vs raid précédent</p>
+            </div>
+            <div class="bk-box">
+              <p class="bk-label">Moyenne</p>
+              <p class="bk-big"><ParseBadge :value="avgParse" /></p>
+              <p class="bk-muted">record <ParseBadge :value="bestParse" /></p>
+              <p class="bk-muted mt-1">sur {{ perfs.length }} raid(s)</p>
+            </div>
+          </div>
+          <p class="mt-3">
+            <NuxtLink :to="`/logs/${lastRaid.reportCode}`" class="font-bold hover:underline">{{ lastRaid.title }}</NuxtLink>
+            <span class="bk-muted">, {{ formatDate(lastRaid.startAt) }}</span>
+            <span v-if="data.lastRaidRank" class="block bk-muted">
+              {{ data.lastRaidRank.rank }}<sup>{{ data.lastRaidRank.rank === 1 ? 'er' : 'e' }}</sup> sur {{ data.lastRaidRank.of }} {{ data.lastRaidRank.metric === 'hps' ? 'soigneurs' : 'joueurs DPS' }} de la guilde
+            </span>
+          </p>
+          <section v-if="perfs.length > 1" class="bk-sec">
+            <h3 class="bk-h">Historique des raids</h3>
+            <table class="bk-table">
+              <thead><tr><th>Raid</th><th class="text-right">Parse</th><th class="text-right">Meilleur</th><th class="text-right">Morts</th></tr></thead>
+              <tbody>
+                <tr v-for="p in perfs" :key="p.reportCode">
+                  <td><NuxtLink :to="`/logs/${p.reportCode}`" class="hover:underline">{{ p.title }}</NuxtLink><p class="bk-muted">{{ formatDate(p.startAt) }}</p></td>
+                  <td class="text-right"><ParseBadge :value="p.avgParse" /></td>
+                  <td class="text-right"><ParseBadge :value="p.bestParse" /></td>
+                  <td class="text-right tabular-nums">{{ p.deaths }}</td>
+                </tr>
+              </tbody>
+            </table>
+          </section>
+        </template>
+        <p v-else class="bk-muted">Aucun raid loggé pour l'instant.</p>
+      </BookPage>
+
+      <BookPage side="right" title="Relevés et recettes">
+        <section class="bk-sec mt-0">
+          <h3 class="bk-h">Relevés de l'équipement</h3>
+          <table v-if="data.snapshots.length" class="bk-table">
+            <thead><tr><th>Date</th><th>Niveau</th><th>iLvl</th><th>Source</th></tr></thead>
+            <tbody>
+              <tr v-for="s in data.snapshots" :key="s.id">
+                <td>{{ formatDate(s.takenAt) }}</td><td>{{ s.level ?? '' }}</td><td>{{ s.averageItemLevel ? Math.round(s.averageItemLevel) : '' }}</td><td>{{ SCAN_SOURCE_LABELS[s.source] ?? s.source }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p v-else class="bk-muted">Pas encore de relevé.</p>
+        </section>
+        <section class="bk-sec">
+          <h3 class="bk-h">Recettes connues</h3>
+          <div v-if="Object.keys(byProfession).length" class="space-y-3">
+            <div v-for="(list, prof) in byProfession" :key="prof">
+              <h4 class="font-bold">{{ prof }} ({{ list.length }})</h4>
+              <ul class="columns-2 gap-4">
+                <li v-for="r in list" :key="r">{{ r }}</li>
+              </ul>
+            </div>
+          </div>
+          <p v-else class="bk-muted">Aucune recette importée.</p>
+        </section>
+      </BookPage>
+    </template>
+
+    <AvatarPicker v-if="data.canEdit" v-model:open="avatarOpen" :character="c" @select="avatar => patchProfile({ avatar })" />
   </div>
 </template>
 
 <style scoped>
-/* Dernier scan du stuff : petite etiquette, couleur selon la fraicheur */
-.scan-info {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.2rem 0.6rem;
-  font-size: 0.8125rem;
-  color: var(--ui-text-muted);
-  border: 1px solid var(--color-wood-600);
-  border-radius: 9999px;
-  background: rgb(0 0 0 / 0.25);
+/* Sections ecrites a l'encre sur les pages du livre */
+.bk-sec { margin-top: 1.4cqw; }
+.bk-sec.mt-0 { margin-top: 0; }
+.bk-h {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6cqw;
+  font-size: max(1.45cqw, 13px);
+  font-weight: 800;
+  padding-bottom: 0.25cqw;
+  border-bottom: 1px solid rgb(139 42 34 / 0.55);
+  margin-bottom: 0.6cqw;
 }
-.scan-info b { color: var(--color-parchment); font-weight: 700; }
-.scan-source { color: var(--ui-text-dimmed); }
-.scan-info.is-fresh { border-color: rgb(120 190 90 / 0.55); }
-.scan-info.is-fresh :deep(svg), .scan-info.is-fresh .iconify { color: #8fd16a; }
-.scan-info.is-ok :deep(svg), .scan-info.is-ok .iconify { color: var(--color-gold-400); }
-.scan-info.is-stale, .scan-info.is-never { border-color: rgb(220 120 60 / 0.6); }
-.scan-info.is-stale :deep(svg), .scan-info.is-stale .iconify,
-.scan-info.is-never :deep(svg), .scan-info.is-never .iconify { color: #e8844a; }
+.bk-count { font-size: 0.8em; font-weight: 600; font-style: italic; color: #6a4a2a; }
+.bk-muted { font-style: italic; color: #6a4a2a; }
+.bk-hint { margin-bottom: 0.8cqw; font-size: max(1cqw, 11px); font-style: italic; color: #6a4a2a; }
+.bk-label { font-size: max(0.85cqw, 10px); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6a4a2a; }
+.bk-big { font-size: max(2.6cqw, 22px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.bk-bis-count { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.8cqw; }
+.bk-box { padding: 0.8cqw; border: 1px solid rgb(90 55 25 / 0.3); border-radius: 0.4cqw; background: rgb(120 80 40 / 0.06); }
+.bk-advice { padding: 0.7cqw 0.8cqw; border-left: max(0.25cqw, 3px) solid #8b2a22; background: rgb(120 80 40 / 0.07); }
+.bk-num { display: flex; width: 1.7cqw; height: 1.7cqw; min-width: 18px; min-height: 18px; align-items: center; justify-content: center; border-radius: 9999px; font-weight: 800; color: #f1dcb4; background: #6b3424; }
+.bk-table { width: 100%; border-collapse: collapse; font-size: 0.95em; }
+.bk-table th { padding: 0.2cqw 0.4cqw; text-align: left; font-weight: 800; white-space: nowrap; border-bottom: 1px solid rgb(90 55 25 / 0.45); }
+.bk-table td { padding: 0.3cqw 0.4cqw; border-bottom: 1px solid rgb(90 55 25 / 0.2); }
 </style>

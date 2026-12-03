@@ -1,53 +1,124 @@
 <script setup lang="ts">
+/** Registre de la guilde : la liste des personnages ecrite sur les pages du livre, une double page a la fois. */
+const route = useRoute()
+const router = useRouter()
 const { data: roster } = await useFetch('/api/roster')
 const { me } = useMe()
 const openNew = ref(false)
-const { classLabel, formatDate } = useWow()
-const search = ref('')
-const classFilter = ref<string | null>(null)
+const { classLabel, classColor } = useWow()
+const nav = useBookNav()
+const registrePage = useRegistrePage()
+
+const classFilter = computed(() => (route.query.classe as string | undefined) ?? null)
 const classes = computed(() => [...new Set((roster.value ?? []).map(c => c.className).filter(Boolean))].sort() as string[])
-const rows = computed(() => (roster.value ?? []).filter(c => c.name.toLowerCase().includes(search.value.toLowerCase()) && (!classFilter.value || c.className === classFilter.value)))
-const columns = [
-  { accessorKey: 'name', header: 'Personnage' },
-  { accessorKey: 'className', header: 'Classe' },
-  { accessorKey: 'specName', header: 'Spé' },
-  { accessorKey: 'bisObtained', header: 'BiS' },
-  { accessorKey: 'level', header: 'Niveau' },
-  { accessorKey: 'averageItemLevel', header: 'iLvl' },
-  { accessorKey: 'guildRank', header: 'Rang' },
-  { accessorKey: 'lastSeenAt', header: 'Vu le' },
-  { accessorKey: 'updatedAt', header: 'Mis à jour' }
-]
+const rows = computed(() => (roster.value ?? []).filter(c => !classFilter.value || c.className === classFilter.value))
+
+// Lignes par page : autant qu'il en tient (les textes ont une taille plancher, le livre peut etre petit).
+// La page gauche porte le titre et les filtres.
+const fit = ref({ left: 9, right: 13 })
+const leftPage = ref<{ $el: HTMLElement } | null>(null)
+const rightPage = ref<{ $el: HTMLElement } | null>(null)
+const leftList = ref<HTMLElement | null>(null)
+function measure() {
+  const right = rightPage.value?.$el
+  const line = right?.ownerDocument.querySelector('.reg-list .line')
+  if (!right || !line || !leftList.value || !leftPage.value) return
+  const h = line.getBoundingClientRect().height
+  const leftRoom = leftPage.value.$el.clientHeight - leftList.value.offsetTop - h * 0.7
+  fit.value = { left: Math.max(1, Math.floor(leftRoom / h)), right: Math.max(1, Math.floor(right.clientHeight / h)) }
+}
+let observer: ResizeObserver | undefined
+onMounted(() => {
+  measure()
+  observer = new ResizeObserver(measure)
+  if (rightPage.value) observer.observe(rightPage.value.$el)
+})
+onUnmounted(() => observer?.disconnect())
+const perSpread = computed(() => fit.value.left + fit.value.right)
+const spreads = computed(() => Math.max(1, Math.ceil(rows.value.length / perSpread.value)))
+const page = computed(() => Math.min(Math.max(0, Number(route.query.p ?? 0) || 0), spreads.value - 1))
+const leftRows = computed(() => rows.value.slice(page.value * perSpread.value, page.value * perSpread.value + fit.value.left))
+const rightRows = computed(() => rows.value.slice(page.value * perSpread.value + fit.value.left, (page.value + 1) * perSpread.value))
+
+const query = (p: number) => ({ ...(classFilter.value && { classe: classFilter.value }), ...(p && { p }) })
+watchEffect(() => {
+  registrePage.value = page.value
+  nav.value = {
+    prev: page.value > 0 ? { path: '/roster', query: query(page.value - 1) } : null,
+    next: page.value < spreads.value - 1 ? { path: '/roster', query: query(page.value + 1) } : null
+  }
+})
+const setClass = (c: string | null) => router.push({ path: '/roster', query: c && c !== classFilter.value ? { classe: c } : {} })
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="flex items-center gap-4">
-      <h1 class="text-2xl font-semibold">Roster</h1>
-      <span class="text-sm text-neutral-500">{{ rows.length }} personnage(s)</span>
-      <UInput v-model="search" placeholder="Rechercher" icon="i-lucide-search" class="ml-auto w-64" />
-      <UButton v-if="me?.isOfficer" icon="i-lucide-user-plus" label="Ajouter un joueur" @click="openNew = true" />
-    </div>
-    <div class="flex flex-wrap gap-1.5">
-      <UButton size="xs" :variant="classFilter === null ? 'solid' : 'ghost'" color="neutral" label="Toutes" @click="classFilter = null" />
-      <UButton v-for="c in classes" :key="c" size="xs" :variant="classFilter === c ? 'solid' : 'ghost'" color="neutral" @click="classFilter = classFilter === c ? null : c"><ClassBadge :class-name="c" /></UButton>
-    </div>
-    <UTable :data="rows" :columns="columns">
-      <template #name-cell="{ row }">
-        <NuxtLink :to="`/roster/${row.original.name}`" class="flex items-center gap-2.5 font-medium hover:underline">
-          <CharacterAvatar :character="row.original" :size="28" />{{ row.original.name }}
-        </NuxtLink>
-      </template>
-      <template #className-cell="{ row }"><ClassBadge :class-name="row.original.className" /><span class="text-xs text-neutral-500 ml-1">{{ row.original.note }}</span></template>
-      <template #specName-cell="{ row }">{{ row.original.specName ?? '' }}<span v-if="!row.original.isMain" class="ml-1 text-xs text-neutral-500">reroll</span></template>
-      <template #bisObtained-cell="{ row }"><span v-if="row.original.bisTotal" class="tabular-nums">{{ row.original.bisObtained }} / {{ row.original.bisTotal }}</span></template>
-      <template #averageItemLevel-cell="{ row }">{{ row.original.averageItemLevel ? Math.round(row.original.averageItemLevel) : '' }}</template>
-      <template #lastSeenAt-cell="{ row }">{{ formatDate(row.original.lastSeenAt) }}</template>
-      <template #updatedAt-cell="{ row }">{{ formatDate(row.original.updatedAt) }}</template>
-    </UTable>
-    <p v-if="!rows.length" class="text-neutral-500">Aucun personnage. Ajoute un joueur ou importe un export de l'addon depuis la page Import.</p>
+  <div>
+    <BookPage ref="leftPage" side="left" :scroll="false">
+      <header class="reg-head">
+        <h1 class="reg-title"><UIcon name="i-game-icons-quill-ink" class="reg-title-icon" />Registre de la guilde</h1>
+        <p class="reg-sub">{{ rows.length }} personnage(s){{ spreads > 1 ? `, page ${page + 1} sur ${spreads}` : '' }}</p>
+      </header>
+      <nav class="reg-classes" aria-label="Filtrer par classe">
+        <button type="button" :class="{ 'is-on': !classFilter }" @click="setClass(null)">Toutes</button>
+        <button v-for="c in classes" :key="c" type="button" :class="{ 'is-on': classFilter === c }" @click="setClass(c)">
+          <span class="reg-dot" :style="{ background: classColor(c) }" />{{ classLabel(c) }}
+        </button>
+      </nav>
+      <ol ref="leftList" class="reg-list">
+        <li v-for="c in leftRows" :key="c.id"><RosterLine :character="c" /></li>
+      </ol>
+      <p v-if="!rows.length" class="reg-empty">Aucun personnage. Inscris un joueur ou importe un export de l'addon.</p>
+      <button v-if="me?.isOfficer" type="button" class="reg-add" @click="openNew = true">
+        <UIcon name="i-game-icons-quill" />Inscrire un joueur
+      </button>
+    </BookPage>
+
+    <BookPage ref="rightPage" side="right" :scroll="false">
+      <ol class="reg-list">
+        <li v-for="c in rightRows" :key="c.id"><RosterLine :character="c" /></li>
+      </ol>
+    </BookPage>
+
     <UModal v-model:open="openNew" title="Ajouter un joueur">
       <template #body><NewPlayerForm @created="n => navigateTo(`/roster/${n}?tab=butin`)" @cancel="openNew = false" /></template>
     </UModal>
   </div>
 </template>
+
+<style scoped>
+.reg-head { text-align: center; padding-bottom: 0.6cqw; border-bottom: max(0.15cqw, 1.5px) solid #8b2a22; }
+.reg-title { color: #3a2212; text-shadow: none; font-family: 'Alegreya', Georgia, serif; display: flex; align-items: center; justify-content: center; gap: 0.7cqw; font-size: max(3cqw, 20px); font-weight: 800; line-height: 1.1; }
+.reg-title-icon { width: 2.8cqw; height: 2.8cqw; color: #8b2a22; }
+.reg-sub { margin-top: 0.3cqw; font-size: max(1.3cqw, 11px); font-style: italic; color: #6a4a2a; }
+.reg-classes { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3cqw 0.5cqw; margin: 1cqw 0 0.8cqw; }
+.reg-classes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35cqw;
+  padding: 0.15cqw 0.6cqw;
+  font-size: max(1.05cqw, 11px);
+  font-weight: 700;
+  color: #5a3a1a;
+  border-radius: 9999px;
+  transition: background 0.15s;
+}
+.reg-classes button:hover { background: rgb(120 70 30 / 0.12); }
+.reg-classes button.is-on { color: #f1dcb4; background: #6b3424; }
+.reg-dot { width: 0.7cqw; height: 0.7cqw; min-width: 7px; min-height: 7px; border-radius: 9999px; box-shadow: 0 0 0 1px rgb(60 30 10 / 0.45); }
+.reg-list { display: flex; flex-direction: column; }
+.reg-empty { margin-top: 2cqw; text-align: center; font-style: italic; color: #6a4a2a; }
+.reg-add {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5cqw;
+  font-size: max(1.2cqw, 12px);
+  font-weight: 700;
+  font-style: italic;
+  color: #8b2a22;
+}
+.reg-add:hover { text-decoration: underline; }
+</style>

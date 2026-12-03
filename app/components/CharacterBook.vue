@@ -2,8 +2,8 @@
 import type { EquipmentItem } from '~~/server/db/schema'
 
 /**
- * Fiche perso en livre ouvert pose sur une table de la taverne (public/fiche/table.webp et livre.webp, 1586 x 992,
- * meme cadrage). Page gauche : nom, equipement autour du personnage, armes en bas. Page droite : niveau d'objet,
+ * Double page Apercu de la fiche perso, ecrite sur le livre de la guilde (pages/roster.vue dessine le livre,
+ * livre.webp 1586 x 992 : memes coordonnees). Page gauche : nom, equipement autour du personnage, armes en bas. Page droite : niveau d'objet,
  * metiers, derniers logs de raid, evolution du niveau d'objet et dernier butin.
  * Tout est place en coordonnees de l'image (pct) et les textes sont en cqw (largeur du livre), avec un plancher
  * de lisibilite : la fiche garde ses proportions a toutes les tailles.
@@ -24,7 +24,11 @@ const props = defineProps<{
   fights: Fight[]
   snapshots: Snapshot[]
   awards: Award[]
+  /** Dernier scan du stuff, sous le nom */
+  scan?: { ago: string, title: string, freshness: string } | null
+  canEditAvatar?: boolean
 }>()
+const emit = defineEmits<{ avatar: [] }>()
 
 const ART = { w: 1586, h: 992 }
 const pct = (v: number, total: number) => `${(v / total) * 100}%`
@@ -36,7 +40,8 @@ const { classLabel, classColor } = useWow()
 const accent = computed(() => classColor(props.className))
 /** Decor de classe sous le personnage (lavis a bords fondus, multiplie sur le papier) */
 const backdrop = computed(() => props.className ? `/fiche/fonds/${props.className.toLowerCase()}.webp` : null)
-const figure = computed(() => fullAvatarUrl(characterAvatar({ name: props.name, avatar: props.avatar, className: props.className, race: props.race })))
+const avatarId = computed(() => characterAvatar({ name: props.name, avatar: props.avatar, className: props.className, race: props.race }))
+const figure = computed(() => fullAvatarUrl(avatarId.value))
 const RACES: Record<string, string> = {
   Human: 'Humain', Dwarf: 'Nain', NightElf: 'Elfe de la nuit', Gnome: 'Gnome', Orc: 'Orc', Undead: 'Mort-vivant', Tauren: 'Tauren', Troll: 'Troll'
 }
@@ -143,17 +148,21 @@ const chart = computed(() => {
 
 <template>
   <div class="book">
-    <img src="/fiche/livre.webp" alt="" aria-hidden="true" class="book-img" draggable="false">
-
     <!-- ===== Page gauche ===== -->
     <header class="absolute book-head" :style="at(170, 82, 580)">
       <h2 class="book-name"><UIcon name="i-game-icons-sprout" class="book-name-icon" />{{ name }}</h2>
       <p class="book-sub">{{ subtitle }}</p>
+      <p class="book-scan" :class="`is-${scan?.freshness ?? 'never'}`" :title="scan?.title">
+        <UIcon name="i-game-icons-magnifying-glass" />{{ scan ? `Dernier scan ${scan.ago}` : 'Stuff jamais scanné' }}
+      </p>
     </header>
 
     <img v-if="backdrop" :src="backdrop" alt="" aria-hidden="true" draggable="false" class="absolute book-backdrop" :style="at(180, 140, 560, 790)">
     <div class="absolute book-figure" :style="at(262, 200, 396, 600)">
-      <img :src="figure" alt="" aria-hidden="true" draggable="false">
+      <img :src="figure" alt="" aria-hidden="true" draggable="false" :style="{ height: `${figureHeight(avatarId) * 100}%` }">
+      <button v-if="canEditAvatar" type="button" class="book-avatar-btn" title="Changer d'avatar" aria-label="Changer d'avatar" @click="emit('avatar')">
+        <UIcon name="i-lucide-image-plus" />
+      </button>
     </div>
 
     <template v-for="col in COLUMNS" :key="col.x">
@@ -240,21 +249,10 @@ const chart = computed(() => {
 
 <style scoped>
 .book {
-  position: relative;
-  aspect-ratio: 1586 / 992;
-  container-type: inline-size;
-  color: #3a2212;
-  background: url('/fiche/table.webp') center / cover no-repeat;
-  border-radius: 0.5rem;
-  overflow: hidden;
-}
-.book-img {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  user-select: none;
-  pointer-events: none;
+  container-type: inline-size;
+  color: #3a2212;
 }
 
 /* Titres a l'encre brune, souligne d'un trait rouge sombre */
@@ -283,6 +281,11 @@ const chart = computed(() => {
 }
 .book-name-icon { width: 3cqw; height: 3cqw; color: #8b2a22; flex-shrink: 0; }
 .book-sub { margin-top: 0.3cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.6cqw, 11px); font-weight: 600; color: #4a2a14; }
+.book-scan { display: flex; align-items: center; justify-content: center; gap: 0.35cqw; margin-top: 0.2cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.05cqw, 10px); font-style: italic; color: #6a4a2a; }
+.book-scan .iconify { width: 1.2cqw; height: 1.2cqw; }
+.book-scan.is-fresh .iconify { color: #2f6b2a; }
+.book-scan.is-ok .iconify { color: #a8741f; }
+.book-scan.is-stale .iconify, .book-scan.is-never .iconify { color: #a3271c; }
 
 /* Personnage sur un lavis de sa classe, fondu dans le papier (multiply : le blanc disparait) */
 .book-backdrop {
@@ -292,9 +295,27 @@ const chart = computed(() => {
   user-select: none;
   pointer-events: none;
 }
+.book-avatar-btn {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3.4cqw;
+  height: 3.4cqw;
+  color: #f1dcb4;
+  border: max(0.12cqw, 1px) solid #b8873e;
+  border-radius: 9999px;
+  background: rgb(60 28 14 / 0.75);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.book-avatar-btn .iconify { width: 55%; height: 55%; }
+.book-figure:hover .book-avatar-btn, .book-avatar-btn:focus-visible { opacity: 1; }
+.book-figure { display: flex; align-items: flex-end; justify-content: center; }
 .book-figure img {
   width: 100%;
-  height: 100%;
   object-fit: contain;
   object-position: center bottom;
   filter: sepia(0.15) saturate(0.95) drop-shadow(0 0.4cqw 0.5cqw rgb(60 30 10 / 0.25));

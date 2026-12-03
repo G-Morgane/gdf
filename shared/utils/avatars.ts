@@ -60,6 +60,13 @@ export const avatarUrl = (id: string) => `/avatars/${id}.webp?v=${AVATAR_VERSION
 /** Meme personnage en pied (public/avatars/full/<id>.webp), pour le centre de la fenetre d'equipement */
 export const fullAvatarUrl = (id: string) => `/avatars/full/${id}.webp?v=${AVATAR_VERSION}`
 
+/**
+ * Taille des races en pied, relative aux elfes de la nuit (les plus grands) : chaque image remplit sa hauteur,
+ * on reduit donc la figure selon sa planche pour garder les proportions du jeu.
+ */
+const FIGURE_HEIGHT: Record<string, number> = { ne: 1, hu: 0.87, he: 0.87, dw: 0.72, gn: 0.58 }
+export const figureHeight = (id: string) => FIGURE_HEIGHT[id.split('-')[0]!] ?? 0.87
+
 /** Petit hachage stable : le meme perso garde le meme portrait par defaut. */
 function hash(s: string) {
   let h = 0

@@ -43,7 +43,8 @@ export default defineNuxtConfig({
       '*/15 * * * *': ['sync:raidhelper'],
       '0 */6 * * *': ['sync:blizzard'],
       '*/30 * * * *': ['sync:wcl'],
-      '0 5 * * 1': ['sync:wowhead'] // listes BiS : une fois par semaine suffit
+      '0 5 * * 1': ['sync:wowhead'], // listes BiS : une fois par semaine suffit
+      '20 * * * *': ['sync:wowhead-items'] // fiches d'objets : quelques dizaines par heure, seulement les nouvelles
     }
   }
 })

@@ -1,3 +1,4 @@
+import { itemSourceLabel } from '../../utils/wowheadItems'
 import { eq, desc, sql, inArray, and } from 'drizzle-orm'
 import { buildContext, summarize, topAdvice, windowsFrom } from '../../utils/advice'
 import { replacedItem } from '../../utils/loot'
@@ -123,7 +124,7 @@ export default defineEventHandler(async (event) => {
   })
   const canEdit = user.isOfficer || character.ownerDiscordId === user.id
 
-  // Provenance des objets portes, pour leur infobulle : listes BiS Wowhead importees, sinon la source saisie au catalogue
+  // Provenance des objets portes, pour leur infobulle
   const wowIds = [...new Set(character.equipment.map(e => e.itemId).filter(id => id > 0))]
   const equipmentSources: Record<number, string> = {}
   if (wowIds.length) {
@@ -133,11 +134,15 @@ export default defineEventHandler(async (event) => {
       ? await db.select({ itemId: schema.specBis.itemId, sourceType: schema.specBis.sourceType, sourceName: schema.specBis.sourceName, zoneName: schema.specBis.zoneName })
         .from(schema.specBis).where(inArray(schema.specBis.itemId, catalog.map(c => c.id)))
       : []
+    // D'abord la fiche Wowhead importee en base (en francais), sinon la liste BiS, sinon la source saisie au catalogue
+    const imported = await db.select().from(schema.wowheadItems).where(inArray(schema.wowheadItems.wowItemId, wowIds))
+    for (const w of imported) { const t = itemSourceLabel(w); if (t) equipmentSources[w.wowItemId] = t }
     for (const c of catalog) {
       const o = origins.find(x => x.itemId === c.id)
-      const text = tidySource(o ? describeSource(o) : c.source)
-      if (c.wowItemId && text) equipmentSources[c.wowItemId] = text
+      const text = o ? tidySource(describeSource(o)) : null
+      if (c.wowItemId && text && !equipmentSources[c.wowItemId]) equipmentSources[c.wowItemId] = text
     }
+    for (const c of catalog) if (c.wowItemId && !equipmentSources[c.wowItemId]) { const t = tidySource(c.source); if (t) equipmentSources[c.wowItemId] = t }
   }
 
   return { canEdit, equipmentSources, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }

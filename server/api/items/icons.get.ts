@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { inArray } from 'drizzle-orm'
 import { wowheadItemIcon } from '../../utils/wowheadIcons'
 
 const querySchema = z.object({
@@ -9,6 +10,11 @@ const querySchema = z.object({
 export default defineEventHandler(async (event) => {
   await requireUser(event)
   const { ids } = await getValidatedQuery(event, querySchema.parse)
-  const entries = await Promise.all(ids.map(async id => [id, await wowheadItemIcon(id).catch((e) => { console.warn(`[icons] objet ${id} :`, e?.cause ?? e); return null })] as const))
+  // Fiches deja importees (sync:wowhead-items) ; Wowhead n'est appele que pour les autres
+  const stored = ids.length
+    ? await useDb().select({ id: schema.wowheadItems.wowItemId, icon: schema.wowheadItems.icon }).from(schema.wowheadItems).where(inArray(schema.wowheadItems.wowItemId, ids))
+    : []
+  const known = new Map(stored.filter(r => r.icon).map(r => [r.id, r.icon]))
+  const entries = await Promise.all(ids.map(async id => [id, known.get(id) ?? await wowheadItemIcon(id).catch((e) => { console.warn(`[icons] objet ${id} :`, e?.cause ?? e); return null })] as const))
   return Object.fromEntries(entries) as Record<number, string | null>
 })

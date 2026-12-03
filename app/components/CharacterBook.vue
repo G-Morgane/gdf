@@ -61,6 +61,34 @@ const accent = computed(() => classColor(props.className))
 const backdrop = computed(() => props.className ? `/fiche/fonds/${props.className.toLowerCase()}.webp` : null)
 const avatarId = computed(() => characterAvatar({ name: props.name, avatar: props.avatar, className: props.className, race: props.race }))
 const figure = computed(() => fullAvatarUrl(avatarId.value))
+
+// ---- Relief au survol, comme le decor de la taverne : le lavis recule, le personnage avance ----
+const tableau = ref<HTMLElement | null>(null)
+const tilt = reactive({ x: 0, y: 0, on: false })
+let tiltFrame = 0
+let tiltEnabled = false
+onMounted(() => {
+  tiltEnabled = matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
+})
+onBeforeUnmount(() => cancelAnimationFrame(tiltFrame))
+function onTiltMove(e: PointerEvent) {
+  if (!tiltEnabled || tiltFrame || !tableau.value) return
+  tiltFrame = requestAnimationFrame(() => {
+    tiltFrame = 0
+    const r = tableau.value!.getBoundingClientRect()
+    const fx = (e.clientX - r.left) / r.width
+    const fy = (e.clientY - r.top) / r.height
+    // Seulement au-dessus de l'illustration (les cases autour restent calmes)
+    if (fx < 0 || fx > 1 || fy < 0 || fy > 1) return onTiltLeave()
+    Object.assign(tilt, { x: fx * 2 - 1, y: fy * 2 - 1, on: true })
+  })
+}
+function onTiltLeave() {
+  cancelAnimationFrame(tiltFrame)
+  tiltFrame = 0
+  Object.assign(tilt, { x: 0, y: 0, on: false })
+}
+const tiltVars = computed(() => ({ '--tx': tilt.x.toFixed(3), '--ty': tilt.y.toFixed(3) }))
 const RACES: Record<string, string> = {
   Human: 'Humain', Dwarf: 'Nain', NightElf: 'Elfe de la nuit', Gnome: 'Gnome', Orc: 'Orc', Undead: 'Mort-vivant', Tauren: 'Tauren', Troll: 'Troll'
 }
@@ -166,7 +194,7 @@ const chart = computed(() => {
 </script>
 
 <template>
-  <div class="book">
+  <div class="book" :class="{ 'is-tilting': tilt.on }" :style="tiltVars" @pointermove="onTiltMove" @pointerleave="onTiltLeave">
     <!-- ===== Page gauche ===== -->
     <header class="absolute book-head" :style="at(170, 82, 580)">
       <h2 class="book-name"><UIcon :name="emblem" class="book-name-icon" />{{ name }}</h2>
@@ -183,6 +211,8 @@ const chart = computed(() => {
         <UIcon name="i-lucide-image-plus" />
       </button>
     </div>
+    <!-- Zone de l'illustration : repere du relief -->
+    <div ref="tableau" class="absolute book-tableau" :style="at(220, 160, 480, 720)" aria-hidden="true" />
 
     <template v-for="col in COLUMNS" :key="col.x">
       <div v-for="(slot, i) in col.slots" :key="slot" class="absolute book-slot" :style="at(col.x, SLOT.top + i * SLOT.step, SLOT.size)">
@@ -319,7 +349,13 @@ const chart = computed(() => {
   opacity: 0.6;
   user-select: none;
   pointer-events: none;
+  /* Plan du fond : bouge peu, a l'oppose du curseur */
+  transform: translate(calc(var(--tx, 0) * -0.5cqw), calc(var(--ty, 0) * -0.3cqw)) scale(1.03);
 }
+/* Plans : retour doux quand le curseur s'en va, suivi vif pendant le survol */
+.book-backdrop, .book-figure { transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); will-change: transform; }
+.is-tilting .book-backdrop, .is-tilting .book-figure { transition: transform 0.12s linear; }
+.book-tableau { pointer-events: none; }
 .book-avatar-btn {
   position: absolute;
   top: 4%;
@@ -338,7 +374,13 @@ const chart = computed(() => {
 }
 .book-avatar-btn .iconify { width: 55%; height: 55%; }
 .book-figure:hover .book-avatar-btn, .book-avatar-btn:focus-visible { opacity: 1; }
-.book-figure { display: flex; align-items: flex-end; justify-content: center; }
+.book-figure {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  /* Plan du personnage : avance vers le curseur et pivote un peu, comme une carte qu'on incline */
+  transform: perspective(60cqw) translate(calc(var(--tx, 0) * 0.7cqw), calc(var(--ty, 0) * 0.35cqw)) rotateY(calc(var(--tx, 0) * 6deg)) rotateX(calc(var(--ty, 0) * -4deg));
+}
 .book-figure img {
   width: 100%;
   object-fit: contain;

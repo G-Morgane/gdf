@@ -179,6 +179,24 @@ export const items = pgTable('items', {
   createdAt: timestamp('created_at').notNull().defaultNow()
 }, t => [uniqueIndex('items_name').on(t.name)])
 
+/**
+ * Fiches d'objets importees de Wowhead (XML Forever, page Classic en secours), une par id d'objet du jeu.
+ * Lues une fois puis servies depuis la base : icones et provenance sans rappeler Wowhead.
+ */
+export const wowheadItems = pgTable('wowhead_items', {
+  wowItemId: integer('wow_item_id').primaryKey(),
+  name: text('name'),
+  icon: text('icon'),
+  quality: integer('quality'),
+  itemLevel: integer('item_level'),
+  sourceType: text('source_type'), // craft | drop | container | pvp | quest | vendor | world | other (null : inconnue)
+  sourceName: text('source_name'), // boss, marchand, quete, ou metier pour l'artisanat
+  zoneId: integer('zone_id'),
+  zoneName: text('zone_name'),
+  found: boolean('found').notNull().default(true), // false : objet inconnu de Wowhead, on ne redemande pas
+  fetchedAt: timestamp('fetched_at').notNull().defaultNow()
+})
+
 /** Liste BiS voulue par un personnage. rank 1 = priorite la plus haute. */
 export const bisEntries = pgTable('bis_entries', {
   id: serial('id').primaryKey(),

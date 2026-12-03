@@ -33,6 +33,13 @@ function paper(x: number) {
 const LEFT_X = SPINE - LEAF.w
 const leftPaper = paper(LEFT_X)
 const rightPaper = paper(SPINE)
+/** Bords du livre dans livre.webp (cuir compris) : un clic en dehors ramene a la taverne */
+const BOOK_BOUNDS = { x0: 47, y0: 30, x1: 1540, y1: 976 }
+/** Moitie du livre (gauche ou droite), redessinee par-dessus : cache tout le contenu de ce cote, jusqu'au cuir */
+function halfBook(side: 'left' | 'right') {
+  const w = side === 'left' ? SPINE : ART.w - SPINE
+  return { left: side === 'left' ? '0%' : pctX(SPINE), top: '0%', width: pctX(w), height: '100%', backgroundSize: `${(ART.w / w) * 100}% 100%`, backgroundPosition: side === 'left' ? '0% 0%' : '100% 0%' }
+}
 // Fond des faces : la meme image, cadree sur la page de droite ou de gauche
 const faceBg = (x: number) => ({ backgroundSize: paper(x).backgroundSize, backgroundPosition: paper(x).backgroundPosition })
 
@@ -71,6 +78,16 @@ onMounted(() => {
 onUnmounted(() => { removeHook?.(); window.removeEventListener('keydown', onKey); clearTimeout(flipTimer) })
 
 function go(to: RouteLocationRaw | null) { if (to) router.push(to) }
+const stage = ref<HTMLElement | null>(null)
+/** Clic hors du livre (fond, marges transparentes de l'image) : retour a la taverne */
+function onSceneClick(e: MouseEvent) {
+  const t = e.target as HTMLElement
+  if (!stage.value || t.closest('a, button, input, select, textarea, label, [role="dialog"], [data-slot]')) return
+  const r = stage.value.getBoundingClientRect()
+  const x = ((e.clientX - r.left) / r.width) * ART.w
+  const y = ((e.clientY - r.top) / r.height) * ART.h
+  if (x < BOOK_BOUNDS.x0 || x > BOOK_BOUNDS.x1 || y < BOOK_BOUNDS.y0 || y > BOOK_BOUNDS.y1) router.push('/')
+}
 const registreSearch = useRegistreSearch()
 let goingToRegistre = false
 function onKey(e: KeyboardEvent) {
@@ -118,9 +135,9 @@ const ribbons = computed(() => {
 </script>
 
 <template>
-  <!-- Un clic sur la table, hors du livre, ramene a la taverne -->
-  <div class="scene" @click.self="router.push('/')">
-    <div class="stage" :class="{ 'is-opening': opening }">
+  <!-- Un clic hors du livre ramene a la taverne -->
+  <div class="scene" @click="onSceneClick">
+    <div ref="stage" class="stage" :class="{ 'is-opening': opening }">
       <img src="/fiche/livre.webp" alt="" aria-hidden="true" class="book-img" draggable="false">
       <!-- Marque-pages glisses dans la tranche droite (l'actif pose dessus) -->
       <NuxtLink
@@ -142,7 +159,7 @@ const ribbons = computed(() => {
 
       <!-- Feuilles qui tournent : la page de destination reste blanche jusqu'a ce que la feuille s'y pose -->
       <div v-if="flip" :key="flip.id" class="flip" :class="flip.dir > 0 ? 'is-forward' : 'is-backward'" :style="flipStyle!" aria-hidden="true">
-        <div class="blank" :style="flip.dir > 0 ? leftPaper : rightPaper" />
+        <div class="blank" :style="halfBook(flip.dir > 0 ? 'left' : 'right')" />
         <div
           v-for="i in flip.leaves" :key="i" class="leaf"
           :style="{ ...(flip.dir > 0 ? rightPaper : leftPaper), backgroundImage: 'none', animationDelay: `${(i - 1) * STAGGER_MS}ms` }"

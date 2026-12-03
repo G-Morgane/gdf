@@ -88,7 +88,7 @@ export interface ParsedBisRow {
 interface Names { items: Record<string, { name_enus?: string, quality?: number }>, npcs: Record<string, { name_enus?: string }>, zones: Record<string, { name_enus?: string }>, quests: Record<string, { name_enus?: string }> }
 
 /** Lit l'objet JSON d'un bloc WH.Gatherer.addData(type, ...). */
-function gathererData(html: string, type: number): Record<string, any> {
+export function gathererData(html: string, type: number): Record<string, any> {
   const out: Record<string, any> = {}
   const re = new RegExp(`WH\\.Gatherer\\.addData\\(${type},\\s*\\d+,\\s*`, 'g')
   let m: RegExpExecArray | null

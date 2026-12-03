@@ -108,7 +108,7 @@ const setClass = (c: string | null) => router.push({ path: '/roster', query: c &
 
 <style scoped>
 .reg-head { text-align: center; padding-bottom: 0.6cqw; border-bottom: max(0.15cqw, 1.5px) solid #8b2a22; }
-.reg-title { color: #3a2212; text-shadow: none; font-family: 'Alegreya', Georgia, serif; display: flex; align-items: center; justify-content: center; gap: 0.7cqw; font-size: max(3cqw, 20px); font-weight: 800; line-height: 1.1; }
+.reg-title { color: #3a2212; text-shadow: none; font-family: 'Almendra', 'Alegreya', Georgia, serif; display: flex; align-items: center; justify-content: center; gap: 0.7cqw; font-size: max(3.1cqw, 20px); font-weight: 700; line-height: 1.1; }
 .reg-title-icon { width: 2.8cqw; height: 2.8cqw; color: #8b2a22; }
 .reg-sub { margin-top: 0.3cqw; font-size: max(1.3cqw, 11px); font-style: italic; color: #6a4a2a; }
 /* Recherche ecrite a l'encre sur une ligne du registre */

@@ -220,8 +220,10 @@ const ribbons = computed(() => {
 .stage {
   position: relative;
   /* Le livre prend la place dispo ; sur un ecran haut il s'allonge un peu (jusqu'a 22 %) au lieu de laisser du vide */
-  --book-w: min(calc(100cqw - 4cqw), calc(100cqh * 1586 / 992));
+  /* Marge a droite pour le signet actif, tire hors du livre */
+  --book-w: min(calc(100cqw - 9cqw), calc(100cqh * 1586 / 992));
   width: var(--book-w);
+  margin-right: 3cqw;
   height: min(100cqh, calc(var(--book-w) * 992 / 1586 * 1.22));
   container-type: inline-size;
   perspective: 2400px;
@@ -394,7 +396,14 @@ const ribbons = computed(() => {
 }
 .ribbon:not(.is-active):hover { transform: translateX(0.9cqw); clip-path: inset(-30% -30% -30% calc(var(--clip) - 0.9cqw)); }
 .ribbon:hover .ribbon-img, .ribbon.is-active .ribbon-img { filter: drop-shadow(0.25cqw 0 0.3cqw rgb(30 12 4 / 0.45)); }
-.ribbon.is-active { left: 98.6%; z-index: 2; }
+/* Signet de la page ouverte : tire hors du livre, plus grand, couleurs franches et ombre portee sur la table */
+.ribbon.is-active { left: 99.6%; z-index: 2; transform: scale(1.18); transform-origin: 30% 50%; }
+.ribbon.is-active .ribbon-img {
+  filter: brightness(1.1) saturate(1.15) drop-shadow(0.35cqw 0.15cqw 0.35cqw rgb(20 8 2 / 0.6)) drop-shadow(0 0 0.5cqw rgb(255 190 110 / 0.35)) !important;
+}
+/* Les autres restent dans l'ombre des pages */
+.ribbon:not(.is-active) .ribbon-img { filter: brightness(0.68) saturate(0.75) drop-shadow(0.25cqw 0 0.3cqw rgb(30 12 4 / 0.45)); }
+.ribbon:not(.is-active):hover .ribbon-img { filter: brightness(0.92) saturate(0.95) drop-shadow(0.25cqw 0 0.3cqw rgb(30 12 4 / 0.45)); }
 .ribbon-label {
   position: absolute;
   right: calc(100% + 0.4cqw);

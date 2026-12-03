@@ -117,12 +117,13 @@ const SLOTS: Record<string, { label: string, icon: string }> = {
   OFF_HAND: { label: 'Main gauche', icon: 'i-game-icons-round-shield' },
   RANGED: { label: 'À distance', icon: 'i-game-icons-pocket-bow' }
 }
+// Cases de 70 (centrees au meme endroit que les anciennes de 82 : +6)
 const COLUMNS = [
-  { x: 167, side: 'right' as const, slots: ['HEAD', 'NECK', 'SHOULDER', 'BACK', 'CHEST', 'SHIRT', 'TABARD', 'WRIST'] },
-  { x: 667, side: 'left' as const, slots: ['HANDS', 'WAIST', 'LEGS', 'FEET', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2'] }
+  { x: 173, side: 'right' as const, slots: ['HEAD', 'NECK', 'SHOULDER', 'BACK', 'CHEST', 'SHIRT', 'TABARD', 'WRIST'] },
+  { x: 673, side: 'left' as const, slots: ['HANDS', 'WAIST', 'LEGS', 'FEET', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2'] }
 ]
-const SLOT = { size: 82, top: 208, step: 80.5 }
-const WEAPONS = { slots: ['MAIN_HAND', 'OFF_HAND', 'RANGED'], x: [310, 415, 520], y: 815, size: 88 }
+const SLOT = { size: 70, top: 214, step: 80.5 }
+const WEAPONS = { slots: ['MAIN_HAND', 'OFF_HAND', 'RANGED'], x: [317, 422, 527], y: 822, size: 74 }
 // Couleurs de qualite du jeu : mediocre, commun, inhabituel, rare, epique, legendaire
 const QUALITY = ['#9d9d9d', '#ffffff', '#1eff00', '#0070dd', '#a335ee', '#ff8000']
 const bySlot = computed(() => Object.fromEntries(props.equipment.map(i => [i.slot, i])))
@@ -315,9 +316,10 @@ const chart = computed(() => {
 
 /* Titres a l'encre brune, souligne d'un trait rouge sombre */
 .book-title {
-  font-family: 'Alegreya', Georgia, serif;
-  font-size: max(2.05cqw, 13px);
-  font-weight: 800;
+  /* Titres a la plume */
+  font-family: 'Almendra', 'Alegreya', Georgia, serif;
+  font-size: max(2.15cqw, 13px);
+  font-weight: 700;
   line-height: 1.15;
   padding-bottom: 0.35cqw;
   border-bottom: max(0.2cqw, 2px) solid #8b2a22;
@@ -331,9 +333,9 @@ const chart = computed(() => {
   align-items: center;
   justify-content: center;
   gap: 0.6cqw;
-  font-family: 'Alegreya', Georgia, serif;
-  font-size: max(3.2cqw, 20px);
-  font-weight: 800;
+  font-family: 'Almendra', 'Alegreya', Georgia, serif;
+  font-size: max(3.3cqw, 20px);
+  font-weight: 700;
   line-height: 1.05;
   white-space: nowrap;
 }

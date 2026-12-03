@@ -54,9 +54,10 @@ const style = computed(() => {
 .book-page-title {
   color: #3a2212;
   text-shadow: none;
-  font-family: 'Alegreya', Georgia, serif;
-  font-size: max(2.05cqw, 15px);
-  font-weight: 800;
+  /* Titres a la plume */
+  font-family: 'Almendra', 'Alegreya', Georgia, serif;
+  font-size: max(2.15cqw, 15px);
+  font-weight: 700;
   line-height: 1.15;
   padding-bottom: 0.35cqw;
   border-bottom: max(0.2cqw, 2px) solid #8b2a22;

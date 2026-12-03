@@ -398,8 +398,9 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
   display: flex;
   align-items: baseline;
   gap: 0.6cqw;
-  font-size: max(1.45cqw, 13px);
-  font-weight: 800;
+  font-family: 'Almendra', 'Alegreya', Georgia, serif;
+  font-size: max(1.55cqw, 13px);
+  font-weight: 700;
   padding-bottom: 0.25cqw;
   border-bottom: 1px solid rgb(139 42 34 / 0.55);
   margin-bottom: 0.6cqw;

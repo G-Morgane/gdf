@@ -15,7 +15,7 @@ const WOWTBC_SLOTS: Record<string, string> = {
 }
 
 /** Page wowtbc d'une spe : « hunter/marksmanship » devient « marksmanship-hunter ». */
-export const wowtbcSlug = (spec: WowheadSpec) => { const [cls, s] = spec.key.split('/'); return `${s}-${cls}` }
+export const wowtbcSlug = (spec: WowheadSpec) => { if (spec.wowtbc) return spec.wowtbc; const [cls, s] = spec.key.split('/'); return `${s}-${cls}` }
 export const wowtbcUrl = (spec: WowheadSpec) => `https://wowtbc.gg/warcraftforever/bis-list/${wowtbcSlug(spec)}/`
 
 export interface WowtbcPick { slot: string, wowItemId: number, name: string }

@@ -72,7 +72,7 @@ async function sync() {
 
       <UCard v-if="data.unmapped.length">
         <template #header><span>Sans liste Wowhead</span><span class="ml-2 text-neutral-500">{{ data.unmapped.length }}</span></template>
-        <p class="mb-2 text-xs text-neutral-500">Spécialisation non renseignée, ou pas encore couverte par Wowhead (druide farouche par exemple).</p>
+        <p class="mb-2 text-xs text-neutral-500">Spécialisation non renseignée, ou pas encore couverte par Wowhead.</p>
         <p class="text-sm">
           <template v-for="(u, k) in data.unmapped" :key="u.name"><template v-if="k">, </template><NuxtLink :to="`/roster/${u.name}?tab=butin`" class="hover:underline" :style="{ color: classColor(u.className) }">{{ u.name }}</NuxtLink><span class="text-neutral-500"> ({{ u.specName ?? 'spé ?' }})</span></template>
         </p>

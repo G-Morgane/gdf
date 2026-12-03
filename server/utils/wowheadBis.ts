@@ -13,6 +13,8 @@ export interface WowheadSpec {
   className: string
   role: Role
   aliases: string[] // noms de spe acceptes (FR et EN, en minuscules sans accents)
+  page?: string // page du guide Wowhead quand ce n'est pas « bis-gear »
+  wowtbc?: string // page wowtbc.gg quand ce n'est pas « spe-classe »
 }
 
 export const WOWHEAD_SPECS: WowheadSpec[] = [
@@ -41,8 +43,8 @@ export const WOWHEAD_SPECS: WowheadSpec[] = [
   { key: 'warlock/demonology', className: 'WARLOCK', role: 'Ranged', aliases: ['demonology', 'demonologie'] },
   { key: 'warlock/destruction', className: 'WARLOCK', role: 'Ranged', aliases: ['destruction'] },
   { key: 'druid/balance', className: 'DRUID', role: 'Ranged', aliases: ['balance', 'equilibre'] },
+  { key: 'druid/feral', className: 'DRUID', role: 'Melee', aliases: ['feral', 'farouche', 'combat farouche'], page: 'bis-gear-dps', wowtbc: 'feral-dps-druid' },
   { key: 'druid/restoration', className: 'DRUID', role: 'Healer', aliases: ['restoration', 'restauration', 'resto'] }
-  // Pas de page Forever pour le druide farouche (l'URL redirige vers le guide retail).
 ]
 
 const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
@@ -54,13 +56,13 @@ export function wowheadSpec(className?: string | null, specName?: string | null)
   return WOWHEAD_SPECS.find(s => s.className === className && s.aliases.includes(n)) ?? null
 }
 
-export const wowheadUrl = (key: string) => `https://www.wowhead.com/forever/guide/classes/${key}/bis-gear`
+export const wowheadUrl = (key: string) => `https://www.wowhead.com/forever/guide/classes/${key}/${WOWHEAD_SPECS.find(s => s.key === key)?.page ?? 'bis-gear'}`
 
 /** Titres de section [h3 toc=...] vers emplacement d'objet (ITEM_SLOTS). */
 const SECTION_SLOTS: Record<string, string> = {
   'Head': 'HEAD', 'Neck': 'NECK', 'Shoulders': 'SHOULDER', 'Back': 'BACK', 'Chest': 'CHEST', 'Wrists': 'WRIST', 'Hands': 'HANDS',
   'Waist': 'WAIST', 'Legs': 'LEGS', 'Feet': 'FEET', 'Rings': 'FINGER', 'Trinkets': 'TRINKET', '1H Weapons': 'MAIN_HAND',
-  '2H Weapons': 'TWO_HAND', 'Offhands': 'OFF_HAND', 'Off-hands': 'OFF_HAND', 'Shields': 'OFF_HAND', 'Ranged': 'RANGED', 'Ranged Weapons': 'RANGED',
+  '2H Weapons': 'TWO_HAND', 'Weapons': 'TWO_HAND' /* guide farouche : batons et masses a deux mains */, 'Offhands': 'OFF_HAND', 'Off-hands': 'OFF_HAND', 'Shields': 'OFF_HAND', 'Ranged': 'RANGED', 'Ranged Weapons': 'RANGED',
   'Wands': 'RANGED', 'Idols': 'RANGED', 'Librams': 'RANGED', 'Totems': 'RANGED', 'Relics': 'RANGED'
 }
 

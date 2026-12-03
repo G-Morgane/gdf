@@ -152,6 +152,15 @@ const signStyleBox = computed(() => {
 // Affiche du prochain raid, clouee au mur entre la carte des donjons et le tonneau, a hauteur de la carte
 const NOTICE = { x: 2668, y: 536, w: 430, depth: 4 }
 const noticePlaneStyle = computed(() => planeStyle({ id: 'pancarte', depth: NOTICE.depth, scale: 1.01, objects: [] }))
+// Toit en bardeaux (toit.webp, 3840 x 962, avant-toit en bas) : seulement quand une bande reste au-dessus
+// de la salle (ecran plus etroit que le 16:10, ex. 4:3). Il couvre la bande et deborde un peu sur la salle.
+const ROOF = { w: 3840, h: 962, eave: 0.05 } // eave : debord de l'avant-toit, en part de la hauteur affichee du toit
+const roofStyle = computed(() => {
+  const el = root.value
+  if (!box.width || !el || panning.value || box.top <= 2) return null
+  const overlap = el.clientWidth * ROOF.h / ROOF.w * ROOF.eave
+  return { top: '0', height: `${box.top + overlap}px` }
+})
 const signPlaneStyle = computed(() => planeStyle({ id: 'enseigne', depth: SIGN.depth, scale: 1.01, objects: [] }))
 const glareStyle = computed(() => ({
   background: `radial-gradient(circle at ${pos.px}% ${pos.py}%, rgb(255 214 150 / 0.08), transparent 32%)`,
@@ -205,6 +214,7 @@ const glareStyle = computed(() => ({
     </div>
     <!-- Toit au-dessus de la taverne, seulement quand la fenetre laisse une bande en haut -->
     <!-- Reflet de lumiere qui suit le curseur -->
+    <div v-if="roofStyle" class="roof" :style="roofStyle" aria-hidden="true" />
     <div class="glare pointer-events-none absolute inset-0 mix-blend-soft-light" :style="glareStyle" />
   </section>
 </template>
@@ -239,6 +249,14 @@ const glareStyle = computed(() => ({
   background: url('/accueil/taverne/fond.webp') center / cover no-repeat;
 }
 .is-panning .backdrop { display: none; }
+.roof {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: url('/accueil/taverne/toit.webp') center bottom / cover no-repeat;
+  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.55));
+  pointer-events: none;
+}
 
 /* ---- Enseigne ---- */
 .sign-anchor { margin: 0; }

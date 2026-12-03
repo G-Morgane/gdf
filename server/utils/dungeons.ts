@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm'
 import type { EquipmentItem } from '../db/schema'
 import type { Role } from './wowheadBis'
+import { sameItem } from './loot'
 
 /** Ligne de liste BiS de spe, avec l'objet du catalogue. */
 export interface SpecBisRow {
@@ -42,11 +43,7 @@ export function rankWeight(label: string) {
 }
 
 // Forever refait certains objets sous un autre id : on reconnait aussi l'objet porte par son nom francais (fiche Wowhead)
-const isWorn = (row: SpecBisRow, e: EquipmentItem) => {
-  if (row.item.wowItemId != null && e.itemId === row.item.wowItemId) return true
-  const worn = e.name.toLowerCase()
-  return worn === row.item.name.toLowerCase() || (!!row.item.frName && worn === row.item.frName.toLowerCase())
-}
+const isWorn = (row: SpecBisRow, e: EquipmentItem) => sameItem(row.item, e)
 
 /** Spes qui jouent sur les stats physiques (agilite, force, puissance d'attaque). */
 export const isPhysicalSpec = (spec: { key: string, role: Role, className: string }) => spec.role === 'Melee' || spec.key === 'warrior/protection' || spec.className === 'HUNTER'

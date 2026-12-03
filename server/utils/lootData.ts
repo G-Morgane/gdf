@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt } from 'drizzle-orm'
 import type { H3Event } from 'h3'
-import { averageItemLevel, equipItem, type Candidate, type LootItem } from './loot'
+import { averageItemLevel, equipItem, sameItem, type Candidate, type LootItem } from './loot'
 import type { ItemStats } from '../../shared/utils/stats'
 
 /** Nombre de raids passes pris en compte pour la presence. */
@@ -31,6 +31,14 @@ export async function attendanceByCharacter(): Promise<Record<number, { present:
   return out
 }
 
+/** Noms francais des fiches Wowhead importees, par id du jeu (pour reconnaitre un objet porte). */
+export async function frNamesOf(ids: Array<number | null>): Promise<Map<number, string>> {
+  const wanted = [...new Set(ids.filter((id): id is number => !!id))]
+  if (!wanted.length) return new Map()
+  const rows = await useDb().select({ id: schema.wowheadItems.wowItemId, name: schema.wowheadItems.name }).from(schema.wowheadItems).where(inArray(schema.wowheadItems.wowItemId, wanted))
+  return new Map(rows.filter(r => r.name).map(r => [r.id, r.name!]))
+}
+
 /**
  * Candidats pour un objet : joueurs qui l'ont en BiS (non obtenu), plus les joueurs des memes classes
  * que ces demandeurs (ils peuvent le porter, il sera propose s'il ameliore leur stuff).
@@ -47,6 +55,9 @@ export async function candidatesFor(item: LootItem): Promise<Candidate[]> {
   const excluded = new Set(obtained.map(o => o.characterId))
 
   const chars = await db.select().from(schema.characters)
+  // Deja porte au dernier scan : rien a lui donner
+  const known = { ...item, frName: (await frNamesOf([item.wowItemId])).get(item.wowItemId ?? 0) ?? null }
+  for (const c of chars) if (c.equipment.some(e => sameItem(known, e))) excluded.add(c.id)
   const pool = chars.filter(c => !excluded.has(c.id) && (rankBy[c.id] != null || (c.className && classes.includes(c.className))))
   if (!pool.length) return []
 

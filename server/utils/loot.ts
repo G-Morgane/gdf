@@ -15,6 +15,9 @@ export function equipSlots(slot?: string | null): string[] {
 
 export interface LootItem { id: number, name: string, slot: string | null, itemLevel: number | null, quality: number | null, wowItemId: number | null, stats?: ItemStats }
 
+/** Objet reconnu dans le stuff porte : par id du jeu, nom anglais, ou nom francais de la fiche Wowhead (Forever a refait des objets sous de nouveaux ids). */
+export interface Recognizable { wowItemId: number | null, name: string, frName?: string | null }
+
 export interface Candidate {
   characterId: number
   name: string
@@ -51,7 +54,12 @@ export function replacedItem(item: LootItem, equipment: EquipmentItem[]): Equipm
   return worn.sort((a, b) => (a!.itemLevel ?? 0) - (b!.itemLevel ?? 0))[0]!
 }
 
-const sameItem = (item: LootItem, e: EquipmentItem) => (item.wowItemId != null && e.itemId === item.wowItemId) || e.name.toLowerCase() === item.name.toLowerCase()
+export function sameItem(item: Recognizable, e: EquipmentItem) {
+  const worn = e.name.toLowerCase()
+  return (item.wowItemId != null && e.itemId === item.wowItemId) || worn === item.name.toLowerCase() || (!!item.frName && worn === item.frName.toLowerCase())
+}
+/** Case ou l'objet est porte (FINGER_2, MAIN_HAND...), ou null. */
+export const wornSlot = (item: Recognizable, equipment: EquipmentItem[]) => equipment.find(e => sameItem(item, e))?.slot ?? null
 
 /**
  * Classe les candidats pour un objet. Chaque critere donne des points lisibles (affiches a l'ecran) :

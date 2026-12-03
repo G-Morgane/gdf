@@ -11,6 +11,8 @@ export interface BisCompare {
   source: string | null
   rank: number
   obtained: boolean
+  /** porte dans cette case au dernier scan */
+  worn?: boolean
   gain: number | null
   stats?: ItemStats
 }
@@ -47,7 +49,7 @@ const RANK_ICONS = { bis: 'i-lucide-check', near: 'i-lucide-chevrons-up', meh: '
 const shownRank = computed(() => {
   const it = props.item
   if (!it) return null
-  const inList = props.compare?.some(b => (b.wowItemId != null && b.wowItemId === it.itemId) || b.name.toLowerCase() === it.name.toLowerCase())
+  const inList = props.compare?.some(b => b.worn)
   return inList ? { level: 'bis' as const, label: 'BiS de ta liste' } : props.rank ?? null
 })
 const hasTooltip =computed(() => !!props.item || !!props.compare?.length)

@@ -1,7 +1,7 @@
 import { itemSourceLabel } from '../../utils/wowheadItems'
 import { eq, desc, sql, inArray, and } from 'drizzle-orm'
 import { buildContext, summarize, topAdvice, windowsFrom } from '../../utils/advice'
-import { replacedItem } from '../../utils/loot'
+import { replacedItem, wornSlot } from '../../utils/loot'
 import type { ConsumableCheck } from '../../utils/consumables'
 import type { DeathEvent } from '../../utils/gameplay'
 
@@ -116,18 +116,13 @@ export default defineEventHandler(async (event) => {
   const bossHistory: Record<string, Array<{ startAt: Date | null, parse: number, reportCode: string }>> = {}
   for (const r of bossRows) (bossHistory[r.encounterName ?? '?'] ??= []).push({ startAt: r.startAt, parse: Math.round(r.parsePercent!), reportCode: r.reportCode })
 
-  // Pour chaque BiS : objet porte qui serait remplace et gain d'iLvl, selon le stuff actuel
-  // BiS porte au dernier scan (calcule, pas enregistre : « obtenu » reste un suivi manuel qu'on peut annuler).
-  // Reconnu par id du jeu, nom anglais ou nom francais (fiche Wowhead).
-  const bisIds = [...new Set(bis.map(b => b.item.wowItemId).filter((id): id is number => !!id))]
-  const frNames = new Map((bisIds.length ? await db.select({ id: schema.wowheadItems.wowItemId, name: schema.wowheadItems.name }).from(schema.wowheadItems).where(inArray(schema.wowheadItems.wowItemId, bisIds)) : [])
-    .map(f => [f.id, f.name?.toLowerCase()]))
-  const worn = (item: typeof bis[number]['item']) => character.equipment.some(e => (item.wowItemId != null && e.itemId === item.wowItemId)
-    || e.name.toLowerCase() === item.name.toLowerCase() || (item.wowItemId != null && e.name.toLowerCase() === frNames.get(item.wowItemId)))
+  // Pour chaque BiS : case ou il est porte au dernier scan (calcule, pas enregistre : « obtenu » reste un suivi manuel
+  // qu'on peut annuler), sinon objet porte qui serait remplace et gain d'iLvl
+  const frNames = await frNamesOf(bis.map(b => b.item.wowItemId))
   const bisList = bis.map(b => {
-    const current = replacedItem(b.item, character.equipment)
-    const equipped = worn(b.item)
-    return { ...b, current: current ?? null, ilvlGain: !equipped && b.item.itemLevel != null && current ? b.item.itemLevel - (current.itemLevel ?? 0) : null, equipped }
+    const equippedSlot = wornSlot({ ...b.item, frName: frNames.get(b.item.wowItemId ?? 0) }, character.equipment)
+    const current = equippedSlot ? null : replacedItem(b.item, character.equipment)
+    return { ...b, equippedSlot, equipped: !!equippedSlot, current: current ?? null, ilvlGain: !equippedSlot && b.item.itemLevel != null && current ? b.item.itemLevel - (current.itemLevel ?? 0) : null }
   })
   const canEdit = user.isOfficer || character.ownerDiscordId === user.id
 

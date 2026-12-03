@@ -68,6 +68,11 @@ const selectedSlot = ref<string | null>(null)
 const bisDone = computed(() => data.value!.bis.filter(b => b.obtainedAt || b.equipped).length)
 // Remplissage de la liste BiS depuis un guide (remplace l'import precedent, garde les ajouts a la main)
 const filling = ref<'wowhead' | 'wowtbc' | null>(null)
+// Liste de reference du joueur : celle du dernier remplissage (note des objets importes)
+const bisSource = computed(() => {
+  const notes = data.value!.bis.map(b => b.note ?? '')
+  return notes.some(n => n.startsWith('wowtbc')) ? 'wowtbc' : notes.some(n => n.startsWith('Wowhead')) ? 'wowhead' : null
+})
 async function fillBis(source: 'wowhead' | 'wowtbc') {
   filling.value = source
   try {
@@ -82,7 +87,7 @@ const bisBySlot = computed(() => {
   const eq = c.value.equipment
   const toCompare = (b: BisRow, slot: string): BisCompare => {
     const worn = eq.find(e => e.slot === slot)
-    return { id: b.item.id, wowItemId: b.item.wowItemId, name: b.item.name, itemLevel: b.item.itemLevel, quality: b.item.quality, source: b.item.source, rank: b.rank, obtained: !!b.obtainedAt || b.equipped, stats: b.item.stats,
+    return { id: b.item.id, wowItemId: b.item.wowItemId, name: b.item.name, itemLevel: b.item.itemLevel, quality: b.item.quality, source: b.item.source, rank: b.rank, obtained: !!b.obtainedAt || b.equipped, worn: b.equippedSlot === slot, stats: b.item.stats,
       gain: b.item.itemLevel != null ? b.item.itemLevel - (worn?.itemLevel ?? 0) : null }
   }
   const groups: Record<string, BisRow[]> = {}
@@ -90,11 +95,12 @@ const bisBySlot = computed(() => {
   for (const [itemSlot, list] of Object.entries(groups)) {
     const slots = equipSlots(itemSlot)
     if (!slots.length) continue
-    if (slots.length === 1) { out[slots[0]!] = list.sort((a, b) => a.rank - b.rank).map(b => toCompare(b, slots[0]!)); continue }
+    // Deux mains et main droite visent la meme case : on ajoute, sans ecraser
+    if (slots.length === 1) { (out[slots[0]!] ??= []).push(...list.sort((a, b) => a.rank - b.rank).map(b => toCompare(b, slots[0]!))); continue }
     const free = [...slots].sort((a, b) => (eq.find(e => e.slot === a)?.itemLevel ?? 0) - (eq.find(e => e.slot === b)?.itemLevel ?? 0))
     const rest: BisRow[] = []
     for (const b of list) {
-      const wornIn = slots.find((s) => { const e = eq.find(x => x.slot === s); return !!e && ((b.item.wowItemId != null && e.itemId === b.item.wowItemId) || e.name.toLowerCase() === b.item.name.toLowerCase()) })
+      const wornIn = slots.find(s => s === b.equippedSlot)
       if (wornIn) { (out[wornIn] ??= []).push(toCompare(b, wornIn)); free.splice(free.indexOf(wornIn), 1) } else rest.push(b)
     }
     rest.sort((a, b) => Number(!!a.obtainedAt || a.equipped) - Number(!!b.obtainedAt || b.equipped) || a.rank - b.rank)
@@ -169,8 +175,8 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         <section v-else class="bk-sec">
           <h3 class="bk-h">Liste BiS</h3>
           <div v-if="data.canEdit" class="bk-fill">
-            <span>Remplir avec la liste de</span>
-            <button v-for="src in (['wowhead', 'wowtbc'] as const)" :key="src" type="button" :disabled="!!filling" @click="fillBis(src)">
+            <span>{{ bisSource ? 'Basée sur' : 'Remplir avec la liste de' }}</span>
+            <button v-for="src in (['wowhead', 'wowtbc'] as const)" :key="src" type="button" :class="bisSource === src && 'is-on'" :disabled="!!filling" :title="bisSource === src ? 'Réappliquer cette liste' : 'Remplacer par cette liste (garde les ajouts à la main)'" @click="fillBis(src)">
               <UIcon :name="filling === src ? 'i-lucide-loader-circle' : 'i-lucide-list-plus'" :class="filling === src && 'animate-spin'" />{{ src === 'wowhead' ? 'Wowhead' : 'wowtbc.gg' }}
             </button>
           </div>
@@ -419,6 +425,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 .bk-fill button { display: inline-flex; align-items: center; gap: 0.3cqw; font-weight: 700; font-style: normal; color: #8b2a22; border-bottom: 1px dashed rgb(139 42 34 / 0.5); }
 .bk-fill button:hover:not(:disabled) { border-bottom-style: solid; }
 .bk-fill button:disabled { opacity: 0.6; }
+.bk-fill button.is-on { color: #f1dcb4; background: #6b3424; border-radius: 0.3cqw; padding: 0 0.4cqw; border-bottom-color: transparent; }
 .bk-hint { margin-bottom: 0.8cqw; font-size: max(1cqw, 11px); font-style: italic; color: #6a4a2a; }
 .bk-label { font-size: max(0.85cqw, 10px); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6a4a2a; }
 .bk-big { font-size: max(2.6cqw, 22px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }

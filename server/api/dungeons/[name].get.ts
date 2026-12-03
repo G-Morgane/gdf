@@ -16,7 +16,7 @@ export default defineEventHandler(async (event) => {
     db.select({ at: max(schema.specBis.syncedAt) }).from(schema.specBis).where(eq(schema.specBis.specKey, spec.key))
   ])
   // Fiche Wowhead importee (nom francais, niveau d'objet, stats) : infobulle de comparaison avec l'objet porte
-  const raw = upgradesFor(character.equipment, lists[spec.key] ?? [])
+  const raw = upgradesFor(character.equipment, lists[spec.key] ?? [], isPhysicalSpec(spec))
   const ids = [...new Set(raw.map(u => u.item.wowItemId).filter((id): id is number => !!id))]
   const fiches = ids.length ? await db.select().from(schema.wowheadItems).where(inArray(schema.wowheadItems.wowItemId, ids)) : []
   const byId = new Map(fiches.filter(f => f.found).map(f => [f.wowItemId, f]))

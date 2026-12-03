@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 import type { EquipmentItem } from '../db/schema'
 import type { Role } from './wowheadBis'
 
@@ -12,7 +12,7 @@ export interface SpecBisRow {
   zoneId: number | null
   zoneName: string | null
   note: string | null
-  item: { id: number, name: string, quality: number | null, wowItemId: number | null }
+  item: { id: number, name: string, quality: number | null, wowItemId: number | null, frName?: string | null, stats?: Partial<Record<string, number>> | null }
 }
 
 export interface Upgrade extends Omit<SpecBisRow, 'note'> {
@@ -41,14 +41,26 @@ export function rankWeight(label: string) {
   return 1
 }
 
-const isWorn = (row: SpecBisRow, e: EquipmentItem) => (row.item.wowItemId != null && e.itemId === row.item.wowItemId) || e.name.toLowerCase() === row.item.name.toLowerCase()
+// Forever refait certains objets sous un autre id : on reconnait aussi l'objet porte par son nom francais (fiche Wowhead)
+const isWorn = (row: SpecBisRow, e: EquipmentItem) => {
+  if (row.item.wowItemId != null && e.itemId === row.item.wowItemId) return true
+  const worn = e.name.toLowerCase()
+  return worn === row.item.name.toLowerCase() || (!!row.item.frName && worn === row.item.frName.toLowerCase())
+}
+
+/** Spes qui jouent sur les stats physiques (agilite, force, puissance d'attaque). */
+export const isPhysicalSpec = (spec: { key: string, role: Role, className: string }) => spec.role === 'Melee' || spec.key === 'warrior/protection' || spec.className === 'HUNTER'
+
+/** Objet de lanceur de sorts (puissance des sorts ou soins, sans agilite ni puissance d'attaque) : inutile a une spe physique. */
+export const isCasterItem = (stats: Partial<Record<string, number>> | null | undefined) =>
+  !!stats && !!(stats.spellPower || stats.healing) && !stats.agility && !stats.attackPower
 
 /**
  * Objets de la liste de spe meilleurs que ce que le personnage porte.
  * Par emplacement : on repere la place dans la liste des objets portes ; tout objet classe plus haut est une amelioration.
  * Anneaux et bijoux : deux cases, le seuil est la place du second objet porte.
  */
-export function upgradesFor(equipment: EquipmentItem[], rows: SpecBisRow[]): Upgrade[] {
+export function upgradesFor(equipment: EquipmentItem[], rows: SpecBisRow[], physical = false): Upgrade[] {
   const bySlot: Record<string, SpecBisRow[]> = {}
   for (const r of rows) (bySlot[r.slot] ??= []).push(r)
   for (const list of Object.values(bySlot)) list.sort((a, b) => a.position - b.position)
@@ -71,7 +83,7 @@ export function upgradesFor(equipment: EquipmentItem[], rows: SpecBisRow[]): Upg
     const empty = worn.some(w => w === null)
     const current = empty ? null : [...worn].sort((a, b) => (a!.itemLevel ?? 0) - (b!.itemLevel ?? 0))[0]!
     for (const r of list) {
-      if (r.position >= threshold || worn.some(w => w && isWorn(r, w))) continue
+      if (r.position >= threshold || worn.some(w => w && isWorn(r, w)) || (physical && isCasterItem(r.item.stats))) continue
       const { note: _note, ...row } = r
       out.push({ ...row, current, value: rankWeight(r.rankLabel) + (empty ? 1 : 0) })
     }
@@ -104,8 +116,10 @@ export async function loadSpecBis(specKey?: string): Promise<Record<string, Spec
   const rows = await db.select({
     specKey: schema.specBis.specKey, slot: schema.specBis.slot, position: schema.specBis.position, rankLabel: schema.specBis.rankLabel,
     sourceType: schema.specBis.sourceType, sourceName: schema.specBis.sourceName, zoneId: schema.specBis.zoneId, zoneName: schema.specBis.zoneName, note: schema.specBis.note,
-    item: { id: schema.items.id, name: schema.items.name, quality: schema.items.quality, wowItemId: schema.items.wowItemId }
+    item: { id: schema.items.id, name: schema.items.name, quality: schema.items.quality, wowItemId: schema.items.wowItemId, frName: schema.wowheadItems.name, stats: schema.wowheadItems.stats }
   }).from(schema.specBis).innerJoin(schema.items, eq(schema.items.id, schema.specBis.itemId))
+    // Fiche Wowhead importee : nom francais (objet refait par Forever) et stats (tri par role)
+    .leftJoin(schema.wowheadItems, and(eq(schema.wowheadItems.wowItemId, schema.items.wowItemId), eq(schema.wowheadItems.found, true)))
     .where(specKey ? eq(schema.specBis.specKey, specKey) : undefined)
   const out: Record<string, SpecBisRow[]> = {}
   for (const { specKey: k, ...r } of rows) (out[k] ??= []).push(r)

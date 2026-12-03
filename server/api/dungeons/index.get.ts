@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
     if (!spec || !lists[spec.key]) { if (c.className) unmapped.push({ name: c.name, className: c.className, specName: c.specName }); continue }
     const member: GroupMember = { name: c.name, className: c.className, specName: c.specName, role: spec.role, score: 0, helper: false }
     members.push(member)
-    for (const d of dungeonPriorities(upgradesFor(c.equipment, lists[spec.key]!))) {
+    for (const d of dungeonPriorities(upgradesFor(c.equipment, lists[spec.key]!, isPhysicalSpec(spec)))) {
       const z = needs.get(d.zoneId) ?? needs.set(d.zoneId, { zoneName: d.zoneName, entries: [] }).get(d.zoneId)!
       z.entries.push({ ...member, score: d.score, slots: d.slots, items: d.upgrades.map(u => ({ id: u.item.id, name: u.item.name, quality: u.item.quality, boss: u.sourceName })) })
     }

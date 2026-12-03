@@ -2,14 +2,17 @@
 /**
  * Taverne en plein ecran (page d'accueil, sans layout) : on navigue par les objets du decor.
  * La tablee mene au roster, l'atelier de l'etagere aux metiers, la carte au mur aux donjons.
- * Calques decoupes d'une illustration 2000 x 1125 (16:9), places en coordonnees de l'illustration.
+ * Calques decoupes d'une illustration panoramique 4200 x 1800 (7:3), places en coordonnees de l'illustration.
+ * La composition 16:9 d'origine occupe x 500 a 3700 (SAFE) ; les deux extensions se devoilent sur ecran large.
  * Au survol, chaque plan se decale selon sa profondeur, un reflet suit le curseur et l'objet vise s'eclaire.
  * Le feu et les bougies vacillent en continu. Sur telephone (portrait), on fait glisser la scene du doigt.
  */
 type NoticeRaid = { id: string | number, title: string, startAt: string | Date, leaderName: string | null, signups: number }
 defineProps<{ title: string, raids?: NoticeRaid[] }>()
 
-const ART = { w: 2000, h: 1125 }
+const ART = { w: 4200, h: 1800 }
+// Zone toujours visible en paysage (composition 16:9) : tous les objets cliquables, l'enseigne et l'affiche
+const SAFE = { x: 500, w: 3200 }
 
 interface SceneObject {
   id: string
@@ -26,19 +29,19 @@ const PLANES: Plane[] = [
     id: 'salle', depth: 4, scale: 1.01, full: '/accueil/taverne/salle.webp', fire: true,
     objects: [
       // Carte decoupee du fond (meme image), pour pouvoir l'eclairer seule
-      { id: 'carte', src: '/accueil/taverne/carte.webp', x: 1092, y: 343, w: 244, h: 188, to: '/donjons', label: 'Les donjons' },
-      { id: 'metiers', src: '/accueil/taverne/metiers.webp', x: 42, y: 473, w: 293, h: 322, to: '/professions', label: 'Les métiers' }
+      { id: 'carte', src: '/accueil/taverne/carte.webp', x: 2248, y: 548, w: 390, h: 300, to: '/donjons', label: 'Les donjons' },
+      { id: 'metiers', src: '/accueil/taverne/metiers.webp', x: 567, y: 757, w: 468, h: 514, to: '/professions', label: 'Les métiers' }
     ]
   },
   {
     id: 'tablee', depth: 8, scale: 1.01,
-    objects: [{ id: 'tablee', src: '/accueil/taverne/tablee.webp', x: 419, y: 538, w: 790, h: 471, to: '/roster', label: 'Les membres' }]
+    objects: [{ id: 'tablee', src: '/accueil/taverne/tablee.webp', x: 1172, y: 862, w: 1262, h: 752, to: '/roster', label: 'Les membres' }]
   },
-  { id: 'loup', depth: 14, scale: 1.01, objects: [{ id: 'loup', src: '/accueil/taverne/loup.webp', x: 0, y: 771, w: 410, h: 315 }] },
-  { id: 'comptoir', depth: 24, scale: 1.02, objects: [{ id: 'comptoir', src: '/accueil/taverne/comptoir.webp', x: 1176, y: 627, w: 824, h: 498 }] }
+  { id: 'loup', depth: 14, scale: 1.01, objects: [{ id: 'loup', src: '/accueil/taverne/loup.webp', x: 494, y: 1234, w: 661, h: 503 }] },
+  { id: 'comptoir', depth: 24, scale: 1.02, objects: [{ id: 'comptoir', src: '/accueil/taverne/comptoir.webp', x: 2383, y: 1004, w: 1817, h: 796 }] }
 ]
 // Bougies du lustre (px de l'illustration) : petite lueur qui vacille, chacune a son rythme
-const CANDLES = [{ x: 528, y: 268 }, { x: 605, y: 255 }, { x: 711, y: 256 }, { x: 813, y: 262 }, { x: 872, y: 274 }]
+const CANDLES = [{ x: 1345, y: 429 }, { x: 1468, y: 408 }, { x: 1638, y: 410 }, { x: 1801, y: 419 }, { x: 1895, y: 438 }]
 // Braises : position de depart (en % du foyer), duree et decalage, choisis a la main pour un rendu irregulier
 const EMBERS = [
   { left: 30, delay: 0, duration: 3.2 }, { left: 55, delay: 1.1, duration: 2.6 }, { left: 70, delay: 2.3, duration: 3.6 },
@@ -47,7 +50,7 @@ const EMBERS = [
 ]
 
 // Enseigne de la guilde, suspendue en haut a gauche (px de l'illustration, par-dessus l'etagere a la plante)
-const SIGN = { x: 24, y: 0, w: 400, depth: 10 }
+const SIGN = { x: 538, y: 96, w: 640, depth: 10 }
 const signEl = ref<HTMLElement>()
 const { style: signStyle, push: pushSign } = usePendulum(signEl)
 function onSignClick(e: MouseEvent) {
@@ -63,6 +66,11 @@ const pos = reactive({ x: 0, y: 0, px: 50, py: 50 }) // x, y de -1 a 1 ; px, py 
 const active = ref(false)
 const tiltEnabled = ref(false)
 const box = reactive({ width: 0, height: 0, left: 0, top: 0 }) // cadre de l'illustration (equivalent object-cover)
+const roofBand = ref(0) // hauteur du toit (px) au-dessus de la salle visible ; 0 en mode defilement (portrait)
+// Rognage maximal de l'illustration (px) sur ecran large : voute du plafond et plancher devant le comptoir,
+// sans toucher l'enseigne (posee par-dessus), la carte ni l'affiche du raid (y >= 330)
+const MAX_CROP = { top: 240, bottom: 160 }
+const ROOF_MIN_BAND = 0.08 // part minimale de la hauteur laissee au toit (bornee entre 36 et 110 px)
 const panning = ref(false) // ecran plus etroit que l'illustration en hauteur pleine : on fait defiler la scene
 let frame = 0
 let observer: ResizeObserver | undefined
@@ -70,19 +78,33 @@ let observer: ResizeObserver | undefined
 function fitArt() {
   const el = root.value
   if (!el) return
-  // Couvre la fenetre, mais sans rogner plus de 8 % de la largeur : au-dela, bandes en haut et en bas
-  // (comblees par le fond peint, fond.webp), plutot que de perdre la carte ou l'atelier
-  const cover = Math.max(el.clientWidth / ART.w, el.clientHeight / ART.h)
-  const contain = Math.min(el.clientWidth / ART.w, el.clientHeight / ART.h)
+  // Paysage : la salle sous une bande de toit toujours visible (au moins ROOF_MIN_BAND de la hauteur).
+  // 1. Toute la hauteur sous le toit, les cotes (extensions) rognes symetriquement selon la largeur.
+  // 2. Fenetre plus etroite que le 16:9 : on garde au moins la zone SAFE en largeur ; l'image se pose en bas
+  //    et le toit prend la place au-dessus.
+  // 3. Fenetre plus large que le panorama : l'image remplit la largeur et perd du plafond (sous le toit)
+  //    et du plancher, jusqu'a MAX_CROP ; au-dela (tres ultra-large), bandes laterales (fond.webp).
+  const W = el.clientWidth
+  const H = el.clientHeight
   const wasPanning = panning.value
-  panning.value = el.clientWidth / el.clientHeight < 1
-  const scale = panning.value ? cover : Math.max(contain, Math.min(cover, el.clientWidth / (ART.w * 0.92)))
+  panning.value = W / H < 1
+  const band = Math.min(Math.max(H * ROOF_MIN_BAND, 36), 110)
+  const avail = H - band
+  const landscape = Math.min(
+    Math.max(Math.min(avail / ART.h, W / SAFE.w), W / ART.w),
+    avail / (ART.h - MAX_CROP.top - MAX_CROP.bottom)
+  )
+  const scale = panning.value ? H / ART.h : landscape
   box.width = ART.w * scale
   box.height = ART.h * scale
-  box.top = (el.clientHeight - box.height) / 2
-  // Portrait : toute la hauteur, la scene deborde a droite et se parcourt au doigt (centree au depart)
-  box.left = panning.value ? 0 : (el.clientWidth - box.width) / 2
-  if (panning.value && !wasPanning) nextTick(() => { el.scrollLeft = (box.width - el.clientWidth) * 0.4 })
+  // Exces de hauteur reparti entre plafond et plancher selon MAX_CROP
+  const excess = Math.max(0, box.height - (H - band))
+  const bottomCrop = excess * MAX_CROP.bottom / (MAX_CROP.top + MAX_CROP.bottom)
+  box.top = panning.value ? (H - box.height) / 2 : H - box.height + bottomCrop
+  roofBand.value = panning.value ? 0 : Math.max(box.top, band)
+  // Portrait : toute la hauteur, la scene deborde et se parcourt au doigt (depart sur la tablee)
+  box.left = panning.value ? 0 : (W - box.width) / 2
+  if (panning.value && !wasPanning) nextTick(() => { el.scrollLeft = 1800 * scale - W / 2 })
 }
 
 onMounted(() => {
@@ -123,23 +145,25 @@ const planeStyle = (p: Plane) => ({
   ...boxStyle.value,
   transform: `translate3d(${(-pos.x * p.depth).toFixed(1)}px, ${(-pos.y * p.depth * 0.5).toFixed(1)}px, 0) scale(${p.scale})`
 })
-// Enseigne jamais coupee par le bord gauche quand l'illustration est recadree (12 px de marge mini)
+// Enseigne jamais coupee par le bord gauche (12 px de marge mini) ni cachee sous le toit
 const signStyleBox = computed(() => {
   if (!box.width) return { left: pct(SIGN.x, ART.w), top: pct(SIGN.y, ART.h), width: pct(SIGN.w, ART.w) }
   const k = box.width / ART.w
-  return { left: `${Math.max(SIGN.x * k, 12 - box.left)}px`, top: `${SIGN.y * k}px`, width: `${SIGN.w * k}px` }
+  // Plafond rogne sous le toit : l'enseigne redescend juste sous l'avant-toit
+  return { left: `${Math.max(SIGN.x * k, 12 - box.left)}px`, top: `${Math.max(SIGN.y * k, roofBand.value - box.top)}px`, width: `${SIGN.w * k}px` }
 })
 // Affiche du prochain raid, clouee au mur entre la carte des donjons et le tonneau, a hauteur de la carte
-const NOTICE = { x: 1352, y: 330, w: 286, depth: 4 }
+const NOTICE = { x: 2668, y: 536, w: 430, depth: 4 }
 const noticePlaneStyle = computed(() => planeStyle({ id: 'pancarte', depth: NOTICE.depth, scale: 1.01, objects: [] }))
-// Toit en bardeaux (2000 x 502, plusieurs rangs pour les grandes bandes) : quand une bande apparait au-dessus de la taverne, il la ferme sur toute la largeur,
-// son bord bas deborde un peu sur le haut de la salle (avant-toit). Les chaines de l'enseigne passent dessous.
-const ROOF = { w: 2000, h: 502, overlap: 0.08 }
+// Toit en bardeaux (2000 x 501) : toujours au-dessus de la taverne, sur toute la largeur, de haut de fenetre
+// jusqu'a l'avant-toit qui deborde un peu sur la salle. Les chaines de l'enseigne passent dessous.
+// Bande plus haute que l'image (fenetre etroite et haute) : le toit s'agrandit pour la couvrir (cover, cale en bas).
+const ROOF = { w: 2000, h: 501, eave: 0.06 } // eave : debord de l'avant-toit, en part de la hauteur de l'image du toit
 const roofStyle = computed(() => {
   const el = root.value
-  if (!box.width || !el || box.top <= 2) return null
-  const height = el.clientWidth * ROOF.h / ROOF.w
-  return { height: `${height}px`, top: `${box.top - height * (1 - ROOF.overlap)}px` }
+  if (!box.width || !el || roofBand.value <= 2) return null
+  const overlap = el.clientWidth * ROOF.h / ROOF.w * ROOF.eave
+  return { top: '0', height: `${roofBand.value + overlap}px` }
 })
 const signPlaneStyle = computed(() => planeStyle({ id: 'enseigne', depth: SIGN.depth, scale: 1.01, objects: [] }))
 const glareStyle = computed(() => ({
@@ -233,7 +257,7 @@ const glareStyle = computed(() => ({
   position: absolute;
   left: 0;
   right: 0;
-  background: url('/accueil/taverne/toit.webp') center bottom / 100% 100% no-repeat;
+  background: url('/accueil/taverne/toit.webp') center bottom / cover no-repeat;
   filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.55));
   pointer-events: none;
 }
@@ -321,12 +345,12 @@ const glareStyle = computed(() => ({
   animation: breathe 4.2s ease-in-out infinite;
 }
 
-/* ---- Feu de cheminee (foyer vers x 29 %, buches vers y 71 % de l'illustration) ---- */
+/* ---- Feu de cheminee (foyer vers x 34 %, buches vers y 71 % de l'illustration) ---- */
 .fire-glow {
   position: absolute;
-  left: 29.5%;
+  left: 34.4%;
   top: 62%;
-  width: 44%;
+  width: 33.5%;
   height: 95%;
   translate: -50% -50%;
   background: radial-gradient(ellipse at center, rgb(255 140 50 / 0.55), rgb(255 110 30 / 0.2) 40%, transparent 70%);
@@ -336,9 +360,9 @@ const glareStyle = computed(() => ({
 }
 .fire-core {
   position: absolute;
-  left: 29.3%;
+  left: 34.2%;
   top: 61%;
-  width: 13%;
+  width: 9.9%;
   height: 32%;
   translate: -50% -50%;
   border-radius: 50% 50% 45% 45%;
@@ -351,9 +375,9 @@ const glareStyle = computed(() => ({
 }
 .embers {
   position: absolute;
-  left: 24.5%;
+  left: 30.6%;
   top: 38%;
-  width: 9.5%;
+  width: 7.2%;
   height: 32%;
   pointer-events: none;
 }
@@ -372,7 +396,7 @@ const glareStyle = computed(() => ({
 }
 .candle {
   position: absolute;
-  width: 2.4%;
+  width: 1.8%;
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 9999px;

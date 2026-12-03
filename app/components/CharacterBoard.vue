@@ -262,9 +262,9 @@ const lastSnapshots = computed(() => props.snapshots.slice(0, 3))
   background: radial-gradient(ellipse 60% 26% at 50% 88%, rgb(14 12 10 / 0.8), transparent);
 }
 .board-name { font-family: 'Alegreya', Georgia, serif; font-size: 2.1cqw; font-weight: 800; line-height: 1.1; }
-.board-sub { font-size: 1cqw; color: #e9dcc4; }
+.board-sub { font-size: max(1cqw, 10px); color: #e9dcc4; }
 .board-ilvl { margin-top: 0.5cqw; font-size: 2.6cqw; font-weight: 800; line-height: 1; color: #f2c14e; }
-.board-ilvl-label { font-size: 0.8cqw; letter-spacing: 0.08em; text-transform: uppercase; color: #cdbb9a; }
+.board-ilvl-label { font-size: max(0.8cqw, 8.5px); letter-spacing: 0.08em; text-transform: uppercase; color: #cdbb9a; }
 
 .board-column {
   display: grid;
@@ -278,9 +278,9 @@ const lastSnapshots = computed(() => props.snapshots.slice(0, 3))
 }
 .is-right .board-row { flex-direction: row-reverse; text-align: right; }
 .board-item { min-width: 0; flex: 1; }
-.board-item-name { font-family: 'Alegreya', Georgia, serif; font-size: 1.15cqw; font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgb(0 0 0 / 0.9); }
-.board-item-ilvl { font-size: 0.9cqw; color: #d9c7a6; }
-.board-item-empty { font-size: 1cqw; color: #8f7f68; }
+.board-item-name { font-family: 'Alegreya', Georgia, serif; font-size: max(1.15cqw, 11px); font-weight: 600; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 2px rgb(0 0 0 / 0.9); }
+.board-item-ilvl { font-size: max(0.9cqw, 9.5px); color: #d9c7a6; }
+.board-item-empty { font-size: max(1cqw, 10px); color: #8f7f68; }
 /* Cases d'equipement a l'echelle du meuble */
 .board :deep(.slot) { width: 3cqw; height: 3cqw; }
 .board :deep(.slot > .iconify) { width: 2cqw; height: 2cqw; }
@@ -316,23 +316,23 @@ const lastSnapshots = computed(() => props.snapshots.slice(0, 3))
 .raid-scores { display: flex; justify-content: space-around; text-align: center; }
 /* Couleurs Warcraft Logs peu lisibles sur le parchemin : pastille sombre */
 .raid-score :deep(span) { display: inline-block; min-width: 3.6cqw; padding: 0.1cqw 0.6cqw; font-size: 2.2cqw; border-radius: 0.4cqw; background: #2a1a10; }
-.raid-label { margin-top: 0.2cqw; font-size: 0.95cqw; text-transform: uppercase; letter-spacing: 0.06em; color: #6a4a2a; }
-.raid-title { font-size: 1.1cqw; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-label { margin-top: 0.2cqw; font-size: max(0.95cqw, 9px); text-transform: uppercase; letter-spacing: 0.06em; color: #6a4a2a; }
+.raid-title { font-size: max(1.1cqw, 10px); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .raid-title a { font-weight: 700; color: #6b2e12; }
 .raid-title a:hover { text-decoration: underline; }
 
 .prof { display: flex; align-items: center; gap: 0.7cqw; }
 .prof-icon { width: 3cqw; height: 3cqw; flex-shrink: 0; filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35)); }
 .prof-main { flex: 1; min-width: 0; }
-.prof-line { display: flex; justify-content: space-between; gap: 0.5cqw; font-family: 'Alegreya', Georgia, serif; font-size: 1.3cqw; font-weight: 700; }
+.prof-line { display: flex; justify-content: space-between; gap: 0.5cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.3cqw, 11px); font-weight: 700; }
 .prof-bar { height: 0.7cqw; margin-top: 0.25cqw; border-radius: 9999px; background: rgb(60 35 15 / 0.35); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.4); overflow: hidden; }
 .prof-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(#f5c463, #d9892b); }
-.prof-secondary { display: flex; gap: 1cqw; font-size: 1.05cqw; font-weight: 700; }
+.prof-secondary { display: flex; gap: 1cqw; font-size: max(1.05cqw, 10px); font-weight: 700; }
 .prof-secondary span { display: inline-flex; align-items: center; gap: 0.2cqw; }
 .prof-secondary img { width: 1.8cqw; height: 1.8cqw; }
 
-.evo { width: 100%; margin-top: 0.5cqw; font-size: 1.1cqw; border-collapse: collapse; }
-.evo th { padding-bottom: 0.2cqw; font-size: 0.85cqw; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; text-align: left; color: #6a4a2a; border-bottom: 1px solid rgb(90 55 25 / 0.4); }
+.evo { width: 100%; margin-top: 0.5cqw; font-size: max(1.1cqw, 10px); border-collapse: collapse; }
+.evo th { padding-bottom: 0.2cqw; font-size: max(0.85cqw, 8.5px); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; text-align: left; color: #6a4a2a; border-bottom: 1px solid rgb(90 55 25 / 0.4); }
 .evo td { padding: 0.25cqw 0; border-bottom: 1px solid rgb(90 55 25 / 0.2); }
 .evo th:not(:first-child), .evo td:not(:first-child) { text-align: center; }
 </style>

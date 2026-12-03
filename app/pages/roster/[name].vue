@@ -152,15 +152,16 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
     </div>
 
     <!-- Apercu : equipement, metiers, resultats -->
-    <div v-show="tab === 'apercu'" class="space-y-4">
-      <!-- Grand ecran : meuble peint de la classe -->
+    <!-- @container : le meuble s'affiche des que la fiche a 700 px de large (textes en cqw, avec un plancher de lisibilite) -->
+    <div v-show="tab === 'apercu'" class="@container space-y-4">
+      <!-- Assez de place : meuble peint de la classe -->
       <CharacterBoard
-        class="hidden xl:block"
+        class="hidden @min-[700px]:block"
         :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
         :professions="data.professions" :performances="perfs" :last-raid-rank="data.lastRaidRank" :snapshots="data.snapshots"
       />
       <!-- Sinon : fenetre de personnage et cartes -->
-      <div class="grid gap-4 xl:hidden">
+      <div class="grid gap-4 @min-[700px]:hidden">
         <UCard class="xl:col-span-3" :ui="{ body: 'p-0 sm:p-0' }">
           <template #header>
             <div class="flex items-baseline justify-between gap-3">
@@ -222,8 +223,8 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         </div>
       </div>
 
-      <!-- Grand ecran : le parchemin ne montre que le dernier raid, l'historique complet vient ici -->
-      <UCard v-if="perfs.length > 1" class="hidden xl:block">
+      <!-- Avec le meuble : le parchemin ne montre que le dernier raid, l'historique complet vient ici -->
+      <UCard v-if="perfs.length > 1" class="hidden @min-[700px]:block">
         <template #header><span>Historique des raids</span></template>
         <table class="w-full text-sm">
           <thead class="text-left"><tr><th class="py-1">Raid</th><th class="text-right">Parse</th><th class="text-right">Meilleur</th><th class="text-right">Morts</th></tr></thead>
@@ -250,7 +251,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         </div>
       </UCard>
 
-      <UCard v-if="data.snapshots.length > 1" :class="data.snapshots.length <= 3 && 'xl:hidden'">
+      <UCard v-if="data.snapshots.length > 1" :class="data.snapshots.length <= 3 && '@min-[700px]:hidden'">
         <template #header><span>Évolution</span></template>
         <table class="w-full text-sm">
           <thead><tr class="text-left"><th>Date</th><th>Niveau</th><th>iLvl</th><th>Source</th></tr></thead>

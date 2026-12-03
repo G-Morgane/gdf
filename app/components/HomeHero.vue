@@ -206,6 +206,8 @@ const glareStyle = computed(() => ({
     <div class="plane absolute" :style="signPlaneStyle">
       <h1 class="sign-anchor absolute" :style="signStyleBox">
         <span ref="signEl" class="sign" :style="signStyle" @click="onSignClick">
+          <!-- Liseré du feu derriere l'enseigne : sa silhouette decalee vers le bas a droite, seul le bord depasse -->
+          <span class="sign-rim" aria-hidden="true" />
           <img src="/accueil/enseigne-chaines.webp" :alt="title" width="720" height="1302" class="sign-img" draggable="false">
           <!-- Eclairage de la salle sur l'enseigne seule (masque = forme de l'image) : sombre cote mur, chaud cote feu -->
           <span class="sign-light" aria-hidden="true" />
@@ -297,6 +299,26 @@ const glareStyle = computed(() => ({
   -webkit-mask: url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat;
   mask: url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat;
   pointer-events: none;
+}
+/* Contre-jour du feu : silhouette de l'enseigne en couleur de flamme, placee derriere elle et decalee vers
+   le bas a droite. Seul un fin trait depasse du bord, limite au coin bas droit du panneau (sous les chaines). */
+.sign-rim {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  translate: 0.5% 0.25%;
+  background: rgb(255 185 105 / 0.75);
+  -webkit-mask:
+    url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat,
+    radial-gradient(ellipse 70% 30% at 100% 100%, #000 30%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask:
+    url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat,
+    radial-gradient(ellipse 70% 30% at 100% 100%, #000 30%, transparent 100%);
+  mask-composite: intersect;
+  filter: blur(0.6px);
+  pointer-events: none;
+  animation: glint 3.1s ease-in-out infinite;
 }
 
 /* ---- Objets cliquables : halo chaud au survol et etiquette en parchemin ---- */
@@ -411,6 +433,12 @@ const glareStyle = computed(() => ({
   pointer-events: none;
 }
 
+@keyframes glint {
+  0%, 100% { opacity: 0.8; }
+  30% { opacity: 1; }
+  55% { opacity: 0.65; }
+  75% { opacity: 0.95; }
+}
 @keyframes glow {
   0%, 100% { opacity: 0.75; transform: scale(1); }
   35% { opacity: 1; transform: scale(1.04); }
@@ -447,7 +475,7 @@ const glareStyle = computed(() => ({
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fire-glow, .fire-core, .ember, .candle, .decor.is-loup { animation: none; }
+  .fire-glow, .fire-core, .ember, .candle, .sign-rim, .decor.is-loup { animation: none; }
   .ember { display: none; }
 }
 </style>

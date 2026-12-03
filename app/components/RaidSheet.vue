@@ -37,6 +37,8 @@ const props = defineProps<{
   canManage?: boolean
   busy?: boolean
   characterItems?: { label: string, value: number }[]
+  /** Pret pour le raid, par nom de perso relie (cf. /api/raids/:id/readiness) */
+  readiness?: Record<string, RaidReadiness>
 }>()
 const emit = defineEmits<{
   'update:raidSize': [size: number]
@@ -93,6 +95,35 @@ const buffKinds = computed(() => [
   { label: 'Buffs', items: buffs.value.filter(b => b.def.kind === 'buff') },
   { label: 'Affaiblissements', items: buffs.value.filter(b => b.def.kind === 'debuff') }
 ])
+
+// ---- Pret pour le raid : ce qui manque a chaque joueur place, d'apres son dernier scan et son dernier raid ----
+interface RaidReadiness {
+  itemLevel: number | null, scanDays: number | null, missingEnchants: string[]
+  lastRaid: { title: string | null, elixirs: boolean, food: boolean } | null
+}
+/** Scan plus vieux que ca : le stuff affiche n'est plus fiable */
+const SCAN_STALE_DAYS = 7
+/** Niveau d'objet sous la mediane des joueurs places de plus de tant */
+const ILVL_GAP = 5
+const readyRows = computed(() => {
+  if (!props.readiness) return null
+  const placed = members.value.map(m => ({ m, r: m.character ? props.readiness![m.character.name] : undefined }))
+  const levels = placed.map(p => p.r?.itemLevel).filter((v): v is number => v != null).sort((a, b) => a - b)
+  const median = levels.length ? levels[Math.floor(levels.length / 2)]! : null
+  return placed.map(({ m, r }) => {
+    const issues: string[] = []
+    if (!m.character) issues.push('Perso non relié : rien à vérifier')
+    else if (!r || r.scanDays == null) issues.push('Jamais scanné par l\'addon')
+    else {
+      if (r.scanDays > SCAN_STALE_DAYS) issues.push(`Dernier scan il y a ${r.scanDays} jours`)
+      if (r.missingEnchants.length) issues.push(`Sans enchantement : ${r.missingEnchants.map(s => GEAR_SLOT_LABELS[s] ?? s).join(', ').toLowerCase()}`)
+      if (median != null && r.itemLevel != null && r.itemLevel < median - ILVL_GAP) issues.push(`Niveau d'objet ${Math.round(r.itemLevel)} (raid ${Math.round(median)})`)
+      if (r.lastRaid && !r.lastRaid.elixirs) issues.push('Ni flacon ni élixirs au dernier raid')
+      if (r.lastRaid && !r.lastRaid.food) issues.push('Pas de nourriture au dernier raid')
+    }
+    return { m, issues }
+  }).filter(x => x.issues.length)
+})
 
 const dayFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 const hourFmt = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit' })
@@ -199,6 +230,22 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
         </UPopover>
       </div>
 
+      <!-- Pret pour le raid : seulement les joueurs places a qui il manque quelque chose -->
+      <template v-if="readyRows">
+        <div class="sheet-subtitle">
+          <h2>Prêt pour le raid</h2>
+          <span class="sheet-rule" />
+        </div>
+        <p class="sheet-note">D'après le dernier scan de l'addon et le dernier raid enregistré. Les enchantements de tête, épaules et jambes ne sont pas comptés.</p>
+        <p v-if="!readyRows.length" class="ready-ok"><UIcon name="i-lucide-check" class="size-4" /> Rien à signaler pour les joueurs placés.</p>
+        <div v-else class="ready-list">
+          <ul v-for="x in readyRows" :key="x.m.name" class="ready-player">
+            <SheetRow :name="x.m.name" :character="x.m.character" :class-name="x.m.className" :role="x.m.role" :avatar-size="26" />
+            <li v-for="issue in x.issues" :key="issue" class="ready-issue">{{ issue }}</li>
+          </ul>
+        </div>
+      </template>
+
       <!-- Deposer ici retire un joueur des groupes -->
       <div
         class="sheet-footer" :class="{ 'is-drop': dragOver === 'out' }"
@@ -291,6 +338,10 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
   white-space: nowrap;
 }
 .sheet-rule { flex: 1; height: 2px; background: var(--line); }
+.ready-ok { display: flex; align-items: center; gap: 0.35rem; margin-top: 0.5rem; font-weight: 700; color: #2f5a14; }
+.ready-list { margin-top: 0.5rem; display: grid; gap: 0.4rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); }
+.ready-issue { padding-left: 2.4rem; font-size: 0.85rem; font-style: italic; color: #8b2a22; }
+.ready-issue::before { content: '· '; }
 .buff-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; margin-top: 0.6rem; }
 .buff-kind { width: 8.5rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
 .buff {

@@ -1,7 +1,7 @@
 import type { CompositionGroup, CompositionMember } from '../db/schema'
 
 /**
- * Optimiseur de groupes pour raid type Classic (buffs de groupe).
+ * Optimiseur de groupes pour raid WoW: Forever (buffs qui ne touchent que le groupe).
  * Heuristique : placement glouton puis recherche locale par echanges.
  * Score = somme des synergies de groupe + repartition des soigneurs/tanks.
  */
@@ -14,15 +14,20 @@ export interface OptimizeOptions {
 
 const GROUP_SIZE = 5
 
-// Synergies (classe ou spe qui apporte un buff de groupe -> classes qui en profitent)
+// Utilise du mana (tout sauf guerrier, voleur et druide farouche)
+const usesMana = (m: CompositionMember) => m.className !== 'WARRIOR' && m.className !== 'ROGUE' && !(m.className === 'DRUID' && /feral|farouche|guardian/i.test(m.specName ?? ''))
+
+// Synergies de groupe (classe ou spe qui apporte un buff de groupe -> joueurs qui en profitent).
+// Sur WoW: Forever, Cri de guerre, Aura de precision, Meneur de la meute, Aura de selenien et la plupart des totems
+// touchent tout le raid (build du 15 octobre 2026) : ils ne comptent plus pour le placement. Restent de groupe :
+// Fontaine de mana, auras de paladin, Pacte de sang, Etreinte vampirique et Inspiration sombre (pretre Ombre),
+// Arbre de vie (druide Restauration). Cf. app/utils/raidBuffs.ts pour l'affichage.
 const PARTY_BUFFS: Array<{ provider: (m: CompositionMember) => boolean, beneficiary: (m: CompositionMember) => boolean, weight: number, label: string }> = [
-  { label: 'Cri de guerre', provider: m => m.className === 'WARRIOR', beneficiary: m => m.role === 'Melee' || m.role === 'Tank', weight: 2 },
-  { label: 'Chef de la meute', provider: m => m.className === 'DRUID' && /feral|farouche|guardian/i.test(m.specName ?? ''), beneficiary: m => m.role === 'Melee' || /hunter/i.test(m.className), weight: 3 },
-  { label: 'Aura de selenien', provider: m => m.className === 'DRUID' && /balance|equilibre/i.test(m.specName ?? ''), beneficiary: m => m.role === 'Ranged' && !/hunter/i.test(m.className), weight: 3 },
-  { label: 'Etreinte vampirique', provider: m => m.className === 'PRIEST' && /shadow|ombre/i.test(m.specName ?? ''), beneficiary: m => m.className === 'WARLOCK' || m.className === 'MAGE', weight: 2 },
-  { label: 'Visee sure', provider: m => m.className === 'HUNTER', beneficiary: m => m.role === 'Melee', weight: 1 },
-  { label: 'Totems', provider: m => m.className === 'SHAMAN', beneficiary: m => m.role === 'Melee' || m.role === 'Ranged', weight: 2 },
-  { label: 'Fureur sanguinaire du chaman amel.', provider: m => m.className === 'SHAMAN' && /enhancement|amelioration/i.test(m.specName ?? ''), beneficiary: m => m.role === 'Melee', weight: 3 }
+  { label: 'Fontaine de mana', provider: m => m.className === 'SHAMAN', beneficiary: usesMana, weight: 2 },
+  { label: 'Aura de paladin', provider: m => m.className === 'PALADIN', beneficiary: m => m.role === 'Melee' || m.role === 'Tank', weight: 2 },
+  { label: 'Pacte de sang', provider: m => m.className === 'WARLOCK', beneficiary: () => true, weight: 1 },
+  { label: 'Etreinte vampirique et Inspiration sombre', provider: m => m.className === 'PRIEST' && /shadow|ombre/i.test(m.specName ?? ''), beneficiary: usesMana, weight: 2 },
+  { label: 'Arbre de vie', provider: m => m.className === 'DRUID' && /restoration|restauration/i.test(m.specName ?? ''), beneficiary: m => m.role === 'Tank' || m.role === 'Melee', weight: 1 }
 ]
 
 export function scoreGroup(group: CompositionMember[]): number {

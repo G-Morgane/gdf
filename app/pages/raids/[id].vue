@@ -8,6 +8,8 @@ const route = useRoute()
 const id = String(route.params.id)
 const { data, refresh } = await useFetch(`/api/raids/${id}`)
 const { me } = useMe()
+// Pret pour le raid (dernier scan et dernier raid logge de chaque inscrit), charge apres la feuille
+const { data: readiness, refresh: refreshReadiness } = useLazyFetch(`/api/raids/${id}/readiness`, { server: false, default: () => ({}) })
 const toast = useToast()
 const busy = ref(false)
 
@@ -120,6 +122,7 @@ function cancel() {
 const link = (signupId: string, characterId: number | null) => run(async () => {
   await $fetch(`/api/raids/signups/${signupId}`, { method: 'PATCH', body: { characterId } })
   await refresh()
+  refreshReadiness()
   if (draft.value) {
     // Brouillon garde : on met juste a jour le perso affiche (avatar, nom, classe)
     const s = data.value?.signups.find(x => x.id === signupId)
@@ -135,7 +138,7 @@ const link = (signupId: string, characterId: number | null) => run(async () => {
       :groups="shownGroups" :raid-size="data.sheet.raidSize"
       :reserve="lists.reserve" :tentative="lists.tentative" :absent="lists.absent" :unplaced="lists.unplaced"
       :warnings="draft ? undefined : proposal?.warnings" :source="draft || proposal ? 'preview' : data.sheet.source"
-      :can-manage="!!me?.isOfficer" :busy="busy" :character-items="characterItems"
+      :can-manage="!!me?.isOfficer" :busy="busy" :character-items="characterItems" :readiness="readiness"
       @update:raid-size="saveSize" @validate="validate" @recompute="recompute" @cancel-preview="cancel" @link="link" @move="move"
     />
   </TavernScene>

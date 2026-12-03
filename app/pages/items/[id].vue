@@ -30,8 +30,8 @@ async function save() {
     await refresh(); await reco.value?.refresh(); await refreshNuxtData('items-catalog')
   } catch (e) { toast.add({ title: errorMessage(e), color: 'error' }) }
 }
-const open = computed(() => (data.value?.wishers ?? []).filter(w => !w.obtainedAt))
-const served = computed(() => (data.value?.wishers ?? []).filter(w => w.obtainedAt))
+const open = computed(() => (data.value?.wishers ?? []).filter(w => !w.obtainedAt && !w.equipped))
+const served = computed(() => (data.value?.wishers ?? []).filter(w => w.obtainedAt || w.equipped))
 </script>
 
 <template>
@@ -68,10 +68,10 @@ const served = computed(() => (data.value?.wishers ?? []).filter(w => w.obtained
         <UCard>
           <template #header><span>Dans la liste BiS de</span><span class="ml-2 text-neutral-500">{{ open.length }} en attente</span></template>
           <ul v-if="data.wishers.length" class="space-y-1 text-sm">
-            <li v-for="w in [...open, ...served]" :key="w.id" class="flex items-center gap-2" :class="w.obtainedAt && 'opacity-50'">
+            <li v-for="w in [...open, ...served]" :key="w.id" class="flex items-center gap-2" :class="(w.obtainedAt || w.equipped) && 'opacity-50'">
               <NuxtLink :to="`/roster/${w.name}?tab=butin`" class="hover:underline">{{ w.name }}</NuxtLink>
               <ClassBadge :class-name="w.className" :label="w.specName ?? undefined" />
-              <span class="ml-auto text-xs text-neutral-500">{{ w.obtainedAt ? 'obtenu' : `priorité ${w.rank}` }}</span>
+              <span class="ml-auto text-xs text-neutral-500">{{ w.equipped ? 'porté' : w.obtainedAt ? 'obtenu' : `priorité ${w.rank}` }}</span>
             </li>
           </ul>
           <p v-else class="text-sm text-neutral-500">Personne pour l'instant.</p>

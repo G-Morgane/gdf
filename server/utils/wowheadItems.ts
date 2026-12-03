@@ -1,4 +1,5 @@
 import { DUNGEON_NAMES } from './dungeonBosses'
+import type { ItemStats, StatKey } from '../../shared/utils/stats'
 
 /**
  * Fiche d'un objet chez Wowhead (en francais), pour la table wowhead_items.
@@ -19,6 +20,7 @@ export interface WowheadItemInfo {
   quality: number | null
   itemLevel: number | null
   binding: string | null
+  stats: ItemStats | null
   sourceType: ItemSourceType | null
   sourceName: string | null
   zoneId: number | null
@@ -54,6 +56,23 @@ const SKILLS: Record<number, string> = {
 
 interface SourceMore { n?: string, t?: number, ti?: number, z?: number, s?: number, bd?: number }
 
+/** Cles de jsonEquip (XML Wowhead) vers nos cles de stats ; les scores sont ceux du jeu, comme l'addon. */
+const EQUIP_KEYS: Record<string, StatKey> = {
+  armor: 'armor', str: 'strength', agi: 'agility', sta: 'stamina', int: 'intellect', spi: 'spirit',
+  atkpwr: 'attackPower', rgdatkpwr: 'rangedAttackPower', splpwr: 'spellPower', spldmg: 'spellPower', splheal: 'healing',
+  hitrtng: 'hit', splhitrtng: 'spellHit', critstrkrtng: 'crit', splcritstrkrtng: 'spellCrit',
+  defrtng: 'defense', dodgertng: 'dodge', parryrtng: 'parry', blockrtng: 'block', block: 'blockValue', manargn: 'mp5',
+  firres: 'fireResistance', natres: 'natureResistance', frores: 'frostResistance', shares: 'shadowResistance', arcres: 'arcaneResistance'
+}
+function equipStats(json: Record<string, unknown>): ItemStats {
+  const out: ItemStats = {}
+  for (const [k, v] of Object.entries(json)) {
+    const key = EQUIP_KEYS[k]
+    if (key && typeof v === 'number' && v) out[key] = (out[key] ?? 0) + v
+  }
+  return out
+}
+
 const cdata = (xml: string, tag: string) => xml.match(new RegExp(`<${tag}><!\\[CDATA\\[([\\s\\S]*?)\\]\\]></${tag}>`))?.[1] ?? null
 
 async function get(url: string) {
@@ -66,7 +85,7 @@ async function get(url: string) {
 /** XML Forever : fiche de base et provenance quand Wowhead la detaille. */
 export async function fetchForeverItem(wowItemId: number): Promise<WowheadItemInfo> {
   const xml = await get(`https://www.wowhead.com/forever/fr/item=${wowItemId}&xml`)
-  const empty: WowheadItemInfo = { wowItemId, name: null, icon: null, quality: null, itemLevel: null, binding: null, sourceType: null, sourceName: null, zoneId: null, zoneName: null, found: false }
+  const empty: WowheadItemInfo = { wowItemId, name: null, icon: null, quality: null, itemLevel: null, binding: null, stats: null, sourceType: null, sourceName: null, zoneId: null, zoneName: null, found: false }
   if (!/<item id=/.test(xml)) return empty
   let json: Record<string, any> = {}
   try { json = JSON.parse(`{${cdata(xml, 'json') ?? ''}}`) } catch { /* fiche sans json : on garde le reste */ }
@@ -76,7 +95,8 @@ export async function fetchForeverItem(wowItemId: number): Promise<WowheadItemIn
     quality: Number(xml.match(/<quality id="(\d+)"/)?.[1] ?? NaN) || null,
     itemLevel: Number(xml.match(/<level>(\d+)<\/level>/)?.[1] ?? NaN) || null,
     // Liaison : texte qui suit le marqueur <!--bo--> de l'infobulle (« Lié quand équipé »)
-    binding: cdata(xml, 'htmlTooltip')?.match(/<!--bo-->(?:<br\s*\/?>)?([^<]+)/)?.[1]?.trim() || null
+    binding: cdata(xml, 'htmlTooltip')?.match(/<!--bo-->(?:<br\s*\/?>)?([^<]+)/)?.[1]?.trim() || null,
+    stats: (() => { try { return equipStats(JSON.parse(`{${cdata(xml, 'jsonEquip') ?? ''}}`)) } catch { return {} } })()
   }
   const codes: number[] = json.source ?? []
   const more: SourceMore = (json.sourcemore as SourceMore[] | undefined)?.[0] ?? {}

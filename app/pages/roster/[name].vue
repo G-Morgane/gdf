@@ -57,9 +57,7 @@ const fightsByReport = computed(() => {
   }
   return out
 })
-// Profil de raid : classe, spe, main ou reroll
-const classItems = Object.entries(CLASS_LABELS).map(([value, label]) => ({ value, label }))
-const specItems = computed(() => c.value.className ? CLASS_SPECS[c.value.className] ?? [] : [])
+// Profil de raid (sous le nom, dans l'Apercu) : spe et main ou reroll
 async function patchProfile(body: Record<string, unknown>) {
   try { await $fetch(`/api/characters/${c.value.name}`, { method: 'PATCH', body }); await refresh() } catch (e) { toast.add({ title: errorMessage(e), color: 'error' }) }
 }
@@ -128,7 +126,8 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       v-if="tab === 'apercu'"
       :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
       :professions="data.professions" :fights="data.recentFights" :snapshots="data.snapshots" :awards="data.awards"
-      :scan="lastScan" :sources="data.equipmentSources" :bindings="data.equipmentBindings" :can-edit-avatar="data.canEdit" @avatar="avatarOpen = true"
+      :scan="lastScan" :sources="data.equipmentSources" :bindings="data.equipmentBindings"
+        :spec-name="c.specName" :is-main="c.isMain" :can-edit-profile="data.canEdit" @profile="patchProfile" :can-edit-avatar="data.canEdit" @avatar="avatarOpen = true"
     />
 
     <!-- ===== BiS et butin : fenetre de personnage avec comparaison BiS au survol ===== -->
@@ -138,6 +137,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         left-only
         :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
         :professions="[]" :fights="[]" :snapshots="[]" :awards="[]" :scan="lastScan" :sources="data.equipmentSources" :bindings="data.equipmentBindings"
+        :spec-name="c.specName" :is-main="c.isMain" :can-edit-profile="data.canEdit" @profile="patchProfile"
         :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s"
       />
       <BookPage side="right">
@@ -173,17 +173,9 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       </BookPage>
     </template>
 
-    <!-- ===== Donjons : profil de raid a gauche, donjons prioritaires a droite ===== -->
+    <!-- ===== Donjons : les donjons a faire, sur la double page ===== -->
     <template v-else-if="tab === 'donjons'">
-      <BookPage side="left" title="Profil de raid">
-        <div class="space-y-3">
-          <UFormField label="Classe"><USelect :model-value="c.className ?? undefined" :items="classItems" :disabled="!data.canEdit" placeholder="Choisir" class="w-52" @update:model-value="v => patchProfile({ className: v, specName: null })" /></UFormField>
-          <UFormField label="Spécialisation"><USelect :model-value="c.specName ?? undefined" :items="specItems" :disabled="!data.canEdit || !c.className" placeholder="Choisir" class="w-52" @update:model-value="v => patchProfile({ specName: v })" /></UFormField>
-          <UCheckbox :model-value="c.isMain" :disabled="!data.canEdit" label="Personnage principal" @update:model-value="v => patchProfile({ isMain: !!v })" />
-        </div>
-        <p class="bk-muted mt-6">La spécialisation choisit la liste BiS Wowhead qui classe les donjons de la page d'en face.</p>
-      </BookPage>
-      <BookPage side="right" title="Donjons à faire">
+      <BookPage side="both" title="Donjons à faire">
         <DungeonPriorities :name="c.name" :character-id="c.id" :can-edit="data.canEdit" :spec-name="c.specName" @changed="refresh" />
       </BookPage>
     </template>

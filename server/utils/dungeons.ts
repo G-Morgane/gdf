@@ -83,10 +83,10 @@ export function upgradesFor(equipment: EquipmentItem[], rows: SpecBisRow[]): Upg
  * Donjons classes par interet : pour chaque emplacement on ne compte que la meilleure amelioration
  * qu'offre le donjon (un seul objet par case suffit), puis on additionne.
  */
-export function dungeonPriorities(upgrades: Upgrade[]): DungeonPriority[] {
-  const byZone = new Map<number, Upgrade[]>()
+export function dungeonPriorities<U extends Upgrade>(upgrades: U[]): Array<DungeonPriority & { upgrades: U[] }> {
+  const byZone = new Map<number, U[]>()
   for (const u of upgrades) if (u.sourceType === 'dungeon' && u.zoneId != null) (byZone.get(u.zoneId) ?? byZone.set(u.zoneId, []).get(u.zoneId)!).push(u)
-  const out: DungeonPriority[] = []
+  const out: Array<DungeonPriority & { upgrades: U[] }> = []
   for (const [zoneId, list] of byZone) {
     const best: Record<string, number> = {}
     for (const u of list) best[u.slot] = Math.max(best[u.slot] ?? 0, u.value)

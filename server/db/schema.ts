@@ -190,6 +190,7 @@ export const wowheadItems = pgTable('wowhead_items', {
   quality: integer('quality'),
   itemLevel: integer('item_level'),
   binding: text('binding'), // « Lié quand ramassé », « Lié quand équipé »... (texte du jeu, en francais)
+  stats: jsonb('stats').$type<ItemStats>(), // memes cles et memes scores que l'addon (14 de critique = 1 %)
   sourceType: text('source_type'), // craft | drop | container | pvp | quest | vendor | world | other (null : inconnue)
   sourceName: text('source_name'), // boss, marchand, quete, ou metier pour l'artisanat
   zoneId: integer('zone_id'),

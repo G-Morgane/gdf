@@ -35,8 +35,12 @@ const props = defineProps<{
   /** Provenance des objets portes, par id d'objet du jeu */
   sources?: Record<number, string>
   bindings?: Record<number, string>
+  /** Profil de raid, modifiable sous le nom : spe (choisit la liste BiS Wowhead) et main ou reroll */
+  specName?: string | null
+  isMain?: boolean
+  canEditProfile?: boolean
 }>()
-const emit = defineEmits<{ avatar: [], select: [slot: string] }>()
+const emit = defineEmits<{ avatar: [], select: [slot: string], profile: [patch: { specName?: string | null, isMain?: boolean }] }>()
 const bisState = (slot: string) => {
   const list = props.compare?.[slot]
   if (!list?.length) return null
@@ -93,7 +97,8 @@ const tiltVars = computed(() => ({ '--tx': tilt.x.toFixed(3), '--ty': tilt.y.toF
 const RACES: Record<string, string> = {
   Human: 'Humain', Dwarf: 'Nain', NightElf: 'Elfe de la nuit', Gnome: 'Gnome', Orc: 'Orc', Undead: 'Mort-vivant', Tauren: 'Tauren', Troll: 'Troll'
 }
-const subtitle = computed(() => [props.className && classLabel(props.className), props.race && (RACES[props.race] ?? props.race), `Niveau ${props.level ?? '?'}`].filter(Boolean).join(' · '))
+const specs = computed(() => props.className ? CLASS_SPECS[props.className] ?? [] : [])
+const raceLevel = computed(() => [props.race && (RACES[props.race] ?? props.race), `Niveau ${props.level ?? '?'}`].filter(Boolean).join(' · '))
 
 // ---- Equipement : deux colonnes de 8 cases autour du personnage, armes en bas ----
 const SLOTS: Record<string, { label: string, icon: string }> = {
@@ -200,9 +205,31 @@ const chart = computed(() => {
     <!-- ===== Page gauche ===== -->
     <header class="absolute book-head" :style="at(170, 82, 580)">
       <h2 class="book-name"><UIcon :name="emblem" class="book-name-icon" />{{ name }}</h2>
-      <p class="book-sub">{{ subtitle }}</p>
-      <p class="book-scan" :class="`is-${scan?.freshness ?? 'never'}`" :title="scan?.title">
-        <UIcon name="i-game-icons-magnifying-glass" />{{ scan ? `Dernier scan ${scan.ago}` : 'Stuff jamais scanné' }}
+      <p class="book-sub">
+        <template v-if="className">{{ classLabel(className) }} · </template>
+        <!-- Spe ecrite a l'encre sur la ligne, comme un champ du registre -->
+        <select
+          v-if="canEditProfile && specs.length" class="book-spec" :class="{ 'is-empty': !specName }" :value="specName ?? ''"
+          aria-label="Spécialisation" title="Spécialisation (choisit la liste BiS des donjons)"
+          @change="e => emit('profile', { specName: (e.target as HTMLSelectElement).value || null })"
+        >
+          <option value="" disabled>Spécialisation ?</option>
+          <option v-for="sp in specs" :key="sp" :value="sp">{{ sp }}</option>
+        </select>
+        <template v-else-if="specName">{{ specName }}</template>
+        · {{ raceLevel }}
+      </p>
+      <p class="book-scan" :class="`is-${scan?.freshness ?? 'never'}`">
+        <span :title="scan?.title"><UIcon name="i-game-icons-magnifying-glass" />{{ scan ? `Dernier scan ${scan.ago}` : 'Stuff jamais scanné' }}</span>
+        <span class="book-scan-sep">·</span>
+        <button
+          v-if="canEditProfile" type="button" class="book-main" :class="{ 'is-main': isMain }"
+          :title="isMain ? 'Personnage principal (cliquer pour en faire un reroll)' : 'Reroll (cliquer pour en faire le personnage principal)'"
+          @click="emit('profile', { isMain: !isMain })"
+        >
+          <UIcon :name="isMain ? 'i-game-icons-crown' : 'i-game-icons-two-coins'" />{{ isMain ? 'Personnage principal' : 'Reroll' }}
+        </button>
+        <span v-else class="book-main" :class="{ 'is-main': isMain }"><UIcon :name="isMain ? 'i-game-icons-crown' : 'i-game-icons-two-coins'" />{{ isMain ? 'Personnage principal' : 'Reroll' }}</span>
       </p>
     </header>
 
@@ -340,9 +367,31 @@ const chart = computed(() => {
   white-space: nowrap;
 }
 .book-name-icon { width: 3cqw; height: 3cqw; color: #8b2a22; flex-shrink: 0; }
-.book-sub { margin-top: 0.3cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.6cqw, 11px); font-weight: 600; color: #4a2a14; }
+.book-sub { white-space: nowrap; margin-top: 0.3cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.6cqw, 11px); font-weight: 600; color: #4a2a14; }
 .book-scan { display: flex; align-items: center; justify-content: center; gap: 0.35cqw; margin-top: 0.2cqw; font-family: 'Alegreya', Georgia, serif; font-size: max(1.05cqw, 10px); font-style: italic; color: #6a4a2a; }
 .book-scan .iconify { width: 1.2cqw; height: 1.2cqw; }
+.book-scan > span:first-child { display: inline-flex; align-items: center; gap: 0.35cqw; }
+.book-scan-sep { font-style: normal; }
+/* Spe : choix a l'encre, souligne en pointilles comme une ligne a remplir */
+.book-spec {
+  appearance: none;
+  field-sizing: content; /* largeur de la spe choisie, pas de la plus longue */
+  background: transparent;
+  border: 0;
+  border-bottom: max(0.1cqw, 1px) dashed rgb(90 55 25 / 0.55);
+  padding: 0 0.2cqw;
+  font: inherit;
+  color: #8b2a22;
+  cursor: pointer;
+}
+.book-spec:hover, .book-spec:focus-visible { border-bottom-style: solid; outline: none; }
+.book-spec.is-empty { font-style: italic; color: #a3271c; }
+.book-spec option { color: #1a0f09; font-style: normal; }
+/* Main ou reroll : mention a l'encre, cliquable */
+.book-main { display: inline-flex; align-items: center; gap: 0.3cqw; font-style: italic; color: #6a4a2a; }
+button.book-main { border-bottom: max(0.1cqw, 1px) dashed transparent; cursor: pointer; }
+button.book-main:hover, button.book-main:focus-visible { border-bottom-color: rgb(90 55 25 / 0.55); outline: none; }
+.book-main.is-main { font-style: normal; font-weight: 700; color: #8b5a1a; }
 .book-scan.is-fresh .iconify { color: #2f6b2a; }
 .book-scan.is-ok .iconify { color: #a8741f; }
 .book-scan.is-stale .iconify, .book-scan.is-never .iconify { color: #a3271c; }

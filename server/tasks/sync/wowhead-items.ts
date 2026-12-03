@@ -1,4 +1,4 @@
-import { isNotNull } from 'drizzle-orm'
+import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import { completeFromClassic, fetchForeverItem, needsClassic, WowheadBlockedError } from '../../utils/wowheadItems'
 
 /** Pause entre deux requetes : Wowhead bloque les rafales. */
@@ -9,16 +9,21 @@ const pause = () => new Promise(r => setTimeout(r, DELAY_MS))
 
 export default defineTask({
   meta: { name: 'sync:wowhead-items', description: 'Importe en base les fiches Wowhead (icone, provenance) des objets portes et du catalogue' },
-  async run() {
+  async run({ payload }) {
     const db = useDb()
+    // payload.ids : objets a lire en premier (ex. ceux d'une page qu'on vient d'ouvrir)
+    const first = Array.isArray(payload?.ids) ? (payload.ids as unknown[]).map(Number).filter(n => n > 0) : []
     const [chars, catalog, known] = await Promise.all([
       db.select({ equipment: schema.characters.equipment }).from(schema.characters),
       db.select({ id: schema.items.wowItemId }).from(schema.items).where(isNotNull(schema.items.wowItemId)),
-      db.select({ id: schema.wowheadItems.wowItemId }).from(schema.wowheadItems)
+      // Fiches deja la, sauf celles d'avant l'ajout des stats (a relire)
+      db.select({ id: schema.wowheadItems.wowItemId }).from(schema.wowheadItems).where(isNotNull(schema.wowheadItems.stats))
     ])
     const have = new Set(known.map(k => k.id))
+    const notFound = await db.select({ id: schema.wowheadItems.wowItemId }).from(schema.wowheadItems).where(and(eq(schema.wowheadItems.found, false), isNull(schema.wowheadItems.stats)))
+    for (const n of notFound) have.add(n.id)
     const wanted = new Set([...chars.flatMap(c => c.equipment.map(e => e.itemId)), ...catalog.map(c => c.id!)])
-    const todo = [...wanted].filter(id => id > 0 && !have.has(id)).slice(0, PER_RUN)
+    const todo = [...new Set([...first, ...wanted])].filter(id => id > 0 && !have.has(id)).slice(0, PER_RUN)
 
     let done = 0
     let stop: string | null = null

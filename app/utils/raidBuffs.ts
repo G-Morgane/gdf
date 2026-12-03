@@ -4,7 +4,7 @@
  *   Force de la terre, Grace de l'air, Furie-des-vents, Langue de feu et Resistance au feu touchent tout le raid ;
  *   Grace de l'air se cumule avec Furie-des-vents (deux totems d'air : deux chamans).
  * - notes officielles du 2 novembre 2026 : Salut et Benediction de lumiere retires ; Meneur de la meute redonne
- *   tous les types de critique et ne se cumule pas avec l'Aura de selenien.
+ *   tous les types de critique et ne se cumule pas avec l'Aura de selenien (fusionnes en « Critique du druide »).
  * Restent de groupe : auras de paladin, Pacte de sang, Fontaine de mana.
  * Sources : wowhead.com/forever/news/...-383456 et ...-383704.
  * Raid : un joueur suffit pour tout le raid (a portee). Groupe : il en faut un dans chaque groupe.
@@ -43,8 +43,7 @@ export const RAID_BUFFS: BuffDef[] = [
   { key: 'totems', label: 'Totems', icon: 'i-game-icons-totem', kind: 'buff', scope: 'raid', range: 30, className: 'SHAMAN', count: 2, unit: 'totems d\'air', who: 'un chaman par totem d\'air', effect: 'Force de la terre, Langue de feu, Résistance au feu, et en air Grâce de l\'air ou Furie-des-vents. Les deux totems d\'air se cumulent sur Forever, mais un chaman n\'en pose qu\'un : il en faut deux.' },
   { key: 'manaspring', label: 'Fontaine de mana', icon: 'i-game-icons-crystal-ball', kind: 'buff', scope: 'group', className: 'SHAMAN', who: 'un chaman', effect: 'Régénération de mana. Reste un totem de groupe sur Forever.' },
   { key: 'aura', label: 'Aura de paladin', icon: 'i-game-icons-aura', kind: 'buff', scope: 'group', className: 'PALADIN', who: 'un paladin', effect: 'Dévotion (armure), Vindicte (dégâts renvoyés), Concentration. Les auras de résistance au feu, au givre et à l\'ombre touchent tout le raid.' },
-  { key: 'lotp', label: 'Meneur de la meute', icon: 'i-game-icons-wolf-howl', kind: 'buff', scope: 'raid', range: 45, className: 'DRUID', specs: ['feral', 'guardian'], who: 'un druide farouche', effect: '+3 % de critique (tous types). Ne se cumule pas avec l\'Aura de sélénien.' },
-  { key: 'moonkin', label: 'Aura de sélénien', icon: 'i-game-icons-owl', kind: 'buff', scope: 'raid', range: 45, className: 'DRUID', specs: ['balance'], who: 'un druide Équilibre', effect: '+3 % de critique des sorts. Ne se cumule pas avec Meneur de la meute, qui donne déjà ce bonus.' },
+  { key: 'druidcrit', label: 'Critique du druide', icon: 'i-game-icons-wolf-howl', kind: 'buff', scope: 'raid', range: 45, className: 'DRUID', specs: ['feral', 'guardian', 'balance'], who: 'un druide farouche ou Équilibre', effect: '+3 % de critique. Meneur de la meute (farouche) : tous types de critique. Aura de sélénien (Équilibre) : sorts seulement. Les deux ne se cumulent pas, un seul druide suffit, farouche de préférence.' },
   { key: 'trueshot', label: 'Aura de précision', icon: 'i-game-icons-target-arrows', kind: 'buff', scope: 'raid', range: 45, className: 'HUNTER', specs: ['marksmanship'], who: 'un chasseur Précision', effect: 'Puissance d\'attaque à distance (jusqu\'à +100) : surtout pour les chasseurs.' },
   { key: 'pact', label: 'Pacte de sang', icon: 'i-game-icons-imp', kind: 'buff', scope: 'group', className: 'WARLOCK', who: 'un démoniste (diablotin)', effect: 'Endurance en plus.' },
   { key: 'sunder', label: 'Fracasser armure', icon: 'i-game-icons-broken-shield', kind: 'debuff', scope: 'raid', className: 'WARRIOR', who: 'un guerrier', effect: 'Baisse l\'armure du boss (5 fois), pour toute la mêlée.' },

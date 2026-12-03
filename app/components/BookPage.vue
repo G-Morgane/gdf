@@ -26,6 +26,9 @@ const style = computed(() => {
   font-family: 'Alegreya', Georgia, serif;
   font-size: max(1.15cqw, 12px);
   color: #3a2212;
+  /* Encre ecrite dans la page : multipliee avec le papier, bords legerement bus */
+  mix-blend-mode: multiply;
+  text-shadow: 0 0 0.06em rgb(58 34 18 / 0.3);
   /* Nuxt UI a l'encre sur le parchemin */
   --ui-text: #3a2212;
   --ui-text-toned: #4a2a14;
@@ -33,8 +36,8 @@ const style = computed(() => {
   --ui-text-dimmed: #7a5a3a;
   --ui-text-highlighted: #2a160a;
   --ui-bg: transparent;
-  --ui-bg-muted: rgb(120 80 40 / 0.08);
-  --ui-bg-elevated: rgb(120 80 40 / 0.12);
+  --ui-bg-muted: rgb(120 80 40 / 0.06);
+  --ui-bg-elevated: rgb(120 80 40 / 0.08);
   --ui-bg-accented: rgb(120 80 40 / 0.18);
   --ui-border: rgb(90 55 25 / 0.28);
   --ui-border-muted: rgb(90 55 25 / 0.18);
@@ -67,4 +70,12 @@ const style = computed(() => {
 .book-page :deep(.text-red-500) { color: #a3271c; }
 .book-page :deep(a:not([class*='text-'])) { color: #5a2a12; }
 .book-page :deep(.wow-panel) { background: rgb(120 80 40 / 0.07); border: 1px solid rgb(90 55 25 / 0.3); box-shadow: none; }
+/* Champs et boutons Nuxt UI : plus de blocs poses dessus, un trait a l'encre comme une ligne a remplir */
+.book-page :deep(:is(input, [role='combobox'])[data-slot='base']) {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  border-bottom: max(0.12cqw, 1px) dashed rgb(90 55 25 / 0.5);
+}
+.book-page :deep(:is(button, input, [role='combobox'])[data-slot='base']:focus-visible) { border-bottom-style: solid; border-color: #8b2a22; }
 </style>

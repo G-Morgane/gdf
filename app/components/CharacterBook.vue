@@ -309,6 +309,8 @@ const chart = computed(() => {
   inset: 0;
   container-type: inline-size;
   color: #3a2212;
+  /* Encre qui boit un peu le papier */
+  text-shadow: 0 0 0.06em rgb(58 34 18 / 0.3);
 }
 
 /* Titres a l'encre brune, souligne d'un trait rouge sombre */
@@ -386,7 +388,9 @@ const chart = computed(() => {
   width: 100%;
   object-fit: contain;
   object-position: center bottom;
-  filter: sepia(0.15) saturate(0.95) drop-shadow(0 0.4cqw 0.5cqw rgb(60 30 10 / 0.25));
+  /* Peint sur la page : un peu passe, multiplie avec le papier (les clairs prennent sa teinte), ombre douce au sol */
+  filter: sepia(0.18) saturate(0.9) contrast(0.97) drop-shadow(0 0.3cqw 0.6cqw rgb(90 50 20 / 0.18));
+  mix-blend-mode: multiply;
   user-select: none;
 }
 .book-empty { text-align: center; font-size: max(1.2cqw, 10px); font-style: italic; color: #6a4a2a; }
@@ -398,14 +402,17 @@ const chart = computed(() => {
 .book-slot :deep(.slot) {
   border-radius: 0.35cqw;
   background: linear-gradient(145deg, #6b3424, #3c1c12);
-  box-shadow: inset 0 0 0.6cqw rgb(0 0 0 / 0.6), 0 0.15cqw 0.3cqw rgb(60 30 10 / 0.35);
+  /* Case imprimee dans la page : l'encre se multiplie avec le papier, cadre de couleur sans halo */
+  mix-blend-mode: multiply;
+  border-color: color-mix(in srgb, var(--q, #b8873e) 70%, #5a3418) !important;
+  box-shadow: inset 0 0 0.5cqw rgb(30 12 4 / 0.55);
 }
 .book-slot :deep(.is-clickable) { cursor: pointer; }
 .book-slot :deep(.slot-selected .slot) { outline: max(0.2cqw, 2px) solid #e0b060; outline-offset: max(0.12cqw, 1px); }
 .book-slot :deep(.slot-empty) { border: max(0.15cqw, 1.5px) solid #b8873e; }
 /* Icones Wowhead (56 px) agrandies dans des cases de 60 a 70 px : sans le filtre gouache (flou et tremble
    de pinceau), elles restent nettes ; juste un peu de contraste */
-.book-slot :deep(.slot-image) { filter: contrast(1.06) saturate(1.05); }
+.book-slot :deep(.slot-image) { filter: contrast(1.02) saturate(0.88) sepia(0.12); opacity: 0.94; }
 .book-slot :deep(.slot > .iconify) { width: 60%; height: 60%; color: #d9b67a !important; }
 
 /* Page droite */

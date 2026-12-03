@@ -169,6 +169,10 @@ const ribbons = computed(() => {
         </div>
       </div>
 
+      <!-- Le papier repasse par-dessus l'encre et les feuilles qui tournent : ombre de la reliure, bords jaunis, grain.
+           Sous les infobulles des cases (z 30), qui sortent de .pages (pas de z-index, donc pas de contexte d'empilement). -->
+      <div class="paper-light" aria-hidden="true" />
+
       <!-- Coins a tourner -->
       <button v-if="nav.prev" type="button" class="corner is-left" :title="nav.prevLabel ?? 'Page précédente'" :aria-label="nav.prevLabel ?? 'Page précédente'" @click="go(nav.prev)">
         <UIcon name="i-lucide-chevron-left" />
@@ -228,8 +232,30 @@ const ribbons = computed(() => {
   from { opacity: 0; transform: translateY(5%) scale(0.93) rotateX(14deg); }
   to { opacity: 1; transform: none; }
 }
-.book-img { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; user-select: none; pointer-events: none; }
-.pages { position: absolute; inset: 0; z-index: 1; }
+.book-img { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; user-select: none; pointer-events: none; }
+/* Pas de z-index : les infobulles du contenu (z 30) passent au-dessus de la lumiere du papier (z 2) */
+.pages { position: absolute; inset: 0; }
+/* Lumiere du papier posee sur le contenu (multiplie) : le texte et les images prennent l'ombre de la reliure,
+   le jauni des bords et le grain, comme s'ils etaient imprimes dans la page */
+.paper-light {
+  position: absolute;
+  left: 6.3%;
+  top: 4.6%;
+  width: 88.2%;
+  height: 91.4%;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  background:
+    /* creux de la reliure (x 818 dans livre.webp = 51,6 % du livre, 51,1 % de cette zone) */
+    linear-gradient(to right, transparent 40%, rgb(120 70 30 / 0.12) 47%, rgb(70 38 14 / 0.38) 51.1%, rgb(120 70 30 / 0.12) 55%, transparent 62%),
+    /* bords exterieurs et haut et bas un peu plus jaunis */
+    linear-gradient(to right, rgb(150 95 40 / 0.22), transparent 9%, transparent 91%, rgb(150 95 40 / 0.22)),
+    linear-gradient(to bottom, rgb(150 95 40 / 0.16), transparent 8%, transparent 92%, rgb(150 95 40 / 0.18)),
+    /* grain du papier */
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.4 0 0 0 0 0.25 0 0 0 0.55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.85;
+}
 
 /* ---- Pied de page ---- */
 .foot {

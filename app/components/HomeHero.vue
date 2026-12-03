@@ -150,7 +150,7 @@ const signStyleBox = computed(() => {
   return { left: `${Math.max(SIGN.x * k, 12 - box.left)}px`, top: `${Math.max(SIGN.y * k, 12 - box.top)}px`, width: `${SIGN.w * k}px` }
 })
 // Affiche du prochain raid, clouee au mur entre la carte des donjons et le tonneau, a hauteur de la carte
-const NOTICE = { x: 2668, y: 536, w: 430, depth: 4 }
+const NOTICE = { x: 2650, y: 470, w: 450, depth: 4 }
 const noticePlaneStyle = computed(() => planeStyle({ id: 'pancarte', depth: NOTICE.depth, scale: 1.01, objects: [] }))
 // Toit en bardeaux (toit.webp, 3840 x 962, avant-toit en bas) : seulement quand une bande reste au-dessus
 // de la salle (ecran plus etroit que le 16:10, ex. 4:3). Il couvre la bande et deborde un peu sur la salle.

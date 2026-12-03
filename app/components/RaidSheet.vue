@@ -74,16 +74,8 @@ function changeSize(delta: number) {
 
 const GROUP_SIZE = 5
 const members = computed(() => props.groups.flatMap(g => g.members))
-const targets = computed(() => {
-  const tanks = Math.max(1, Math.round(props.raidSize / 10))
-  const healers = Math.max(1, Math.round(props.raidSize / 5))
-  return { tanks, healers, dps: props.raidSize - tanks - healers }
-})
-const counts = computed(() => ({
-  tanks: members.value.filter(m => m.role === 'Tank').length,
-  healers: members.value.filter(m => m.role === 'Healer').length,
-  dps: members.value.filter(m => m.role === 'Melee' || m.role === 'Ranged').length
-}))
+const targets = computed(() => raidRoleTargets(props.raidSize))
+const counts = computed(() => raidRoleCounts(members.value))
 // raidSize / 5 groupes completes par des places libres ; plus si une composition enregistree en a davantage
 // (places reduites apres coup)
 const shownGroups = computed(() => {

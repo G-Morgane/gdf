@@ -2,8 +2,8 @@ import { z } from 'zod'
 import { eq } from 'drizzle-orm'
 
 /**
- * Ajoute a la liste BiS d'un personnage le premier objet de chaque emplacement de la liste Wowhead
- * (les deux premiers pour anneaux et bijoux). N'ecrase rien : les objets deja dans sa liste sont gardes tels quels.
+ * Remplit la liste BiS d'un personnage avec le premier objet de chaque emplacement de la liste Wowhead
+ * (les deux premiers pour anneaux et bijoux). Remplace un import precedent, garde les objets ajoutes a la main.
  */
 const Body = z.object({ characterId: z.number().int() })
 
@@ -21,11 +21,5 @@ export default defineEventHandler(async (event) => {
   for (const r of rows) (bySlot[r.slot] ??= []).push(r)
   const picks = Object.entries(bySlot).flatMap(([slot, list]) => list.sort((a, b) => a.position - b.position).slice(0, slot === 'FINGER' || slot === 'TRINKET' ? 2 : 1))
 
-  const existing = await db.select({ itemId: schema.bisEntries.itemId }).from(schema.bisEntries).where(eq(schema.bisEntries.characterId, characterId))
-  const have = new Set(existing.map(e => e.itemId))
-  const toAdd = picks.filter(p => !have.has(p.item.id))
-  if (toAdd.length) {
-    await db.insert(schema.bisEntries).values(toAdd.map(p => ({ characterId, itemId: p.item.id, rank: 1, note: `Wowhead ${p.rankLabel}` }))).onConflictDoNothing()
-  }
-  return { added: toAdd.length, skipped: picks.length - toAdd.length }
+  return fillBisList(characterId, picks.map(p => ({ itemId: p.item.id, note: `Wowhead ${p.rankLabel}` })))
 })

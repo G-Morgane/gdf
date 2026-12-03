@@ -66,6 +66,16 @@ async function patchProfile(body: Record<string, unknown>) {
 // les autres vont par priorite sur les cases les plus faibles ; les surplus s'affichent sur les deux.
 const selectedSlot = ref<string | null>(null)
 const bisDone = computed(() => data.value!.bis.filter(b => b.obtainedAt).length)
+// Remplissage de la liste BiS depuis un guide (remplace l'import precedent, garde les ajouts a la main)
+const filling = ref<'wowhead' | 'wowtbc' | null>(null)
+async function fillBis(source: 'wowhead' | 'wowtbc') {
+  filling.value = source
+  try {
+    const r = await $fetch(`/api/bis/import-${source}`, { method: 'POST', body: { characterId: c.value.id } })
+    toast.add({ title: `Liste ${source === 'wowhead' ? 'Wowhead' : 'wowtbc.gg'} appliquée : ${r.added} objet(s) ajouté(s)`, color: 'success' })
+    await refresh()
+  } catch (e) { toast.add({ title: errorMessage(e), color: 'error' }) } finally { filling.value = null }
+}
 type BisRow = NonNullable<typeof data.value>['bis'][number]
 const bisBySlot = computed(() => {
   const out: Record<string, BisCompare[]> = {}
@@ -84,7 +94,7 @@ const bisBySlot = computed(() => {
     const free = [...slots].sort((a, b) => (eq.find(e => e.slot === a)?.itemLevel ?? 0) - (eq.find(e => e.slot === b)?.itemLevel ?? 0))
     const rest: BisRow[] = []
     for (const b of list) {
-      const wornIn = slots.find(s => eq.find(e => e.slot === s)?.name.toLowerCase() === b.item.name.toLowerCase())
+      const wornIn = slots.find((s) => { const e = eq.find(x => x.slot === s); return !!e && ((b.item.wowItemId != null && e.itemId === b.item.wowItemId) || e.name.toLowerCase() === b.item.name.toLowerCase()) })
       if (wornIn) { (out[wornIn] ??= []).push(toCompare(b, wornIn)); free.splice(free.indexOf(wornIn), 1) } else rest.push(b)
     }
     rest.sort((a, b) => Number(!!a.obtainedAt) - Number(!!b.obtainedAt) || a.rank - b.rank)
@@ -158,6 +168,12 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         </section>
         <section v-else class="bk-sec">
           <h3 class="bk-h">Liste BiS</h3>
+          <div v-if="data.canEdit" class="bk-fill">
+            <span>Remplir avec la liste de</span>
+            <button v-for="src in (['wowhead', 'wowtbc'] as const)" :key="src" type="button" :disabled="!!filling" @click="fillBis(src)">
+              <UIcon :name="filling === src ? 'i-lucide-loader-circle' : 'i-lucide-list-plus'" :class="filling === src && 'animate-spin'" />{{ src === 'wowhead' ? 'Wowhead' : 'wowtbc.gg' }}
+            </button>
+          </div>
           <BisEditor :character-id="c.id" :entries="data.bis" :can-edit="data.canEdit" compact @changed="refresh" />
         </section>
         <section class="bk-sec">
@@ -399,6 +415,10 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 }
 .bk-count { font-size: 0.8em; font-weight: 600; font-style: italic; color: #6a4a2a; }
 .bk-muted { font-style: italic; color: #6a4a2a; }
+.bk-fill { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4cqw 0.8cqw; margin-bottom: 0.8cqw; font-size: max(1cqw, 11px); font-style: italic; color: #6a4a2a; }
+.bk-fill button { display: inline-flex; align-items: center; gap: 0.3cqw; font-weight: 700; font-style: normal; color: #8b2a22; border-bottom: 1px dashed rgb(139 42 34 / 0.5); }
+.bk-fill button:hover:not(:disabled) { border-bottom-style: solid; }
+.bk-fill button:disabled { opacity: 0.6; }
 .bk-hint { margin-bottom: 0.8cqw; font-size: max(1cqw, 11px); font-style: italic; color: #6a4a2a; }
 .bk-label { font-size: max(0.85cqw, 10px); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #6a4a2a; }
 .bk-big { font-size: max(2.6cqw, 22px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }

@@ -152,7 +152,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       />
       <BookPage side="right">
         <div class="bk-bis-count">
-          <p class="bk-hint"><span class="text-gold-300">★</span> BiS à obtenir <span class="ml-2 text-green-400">✓</span> BiS porté<br>Survole une case pour comparer, clique pour la gérer.</p>
+          <p class="bk-hint">Pastille verte : BiS de ta liste ou du guide. Bleu presque BiS, orange loin dans le guide, rouge absent.<br>Survole une case pour comparer, clique pour la gérer.</p>
           <span class="bk-big">{{ bisDone }} / {{ data.bis.length }}</span>
           <span class="bk-label">BiS obtenus</span>
         </div>

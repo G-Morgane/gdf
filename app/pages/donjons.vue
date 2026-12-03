@@ -1,10 +1,14 @@
 <script setup lang="ts">
-/** Donjons utiles a la guilde : qui y gagne quoi, et un groupe de 5 propose pour chacun. */
+/**
+ * Donjons : on choisit un donjon, la feuille dit qui y cherche un objet (guide Wowhead de sa spe ou liste BiS perso)
+ * et comment le convaincre de venir. Parchemin devant la taverne, comme la feuille d'un raid.
+ */
+definePageMeta({ layout: false })
 const { me } = useMe()
-const { classColor } = useWow()
 const toast = useToast()
+const route = useRoute()
+const router = useRouter()
 const { data, refresh } = await useFetch('/api/dungeons', { key: 'guild-dungeons' })
-const open = ref<number | null>(null)
 const syncing = ref(false)
 
 async function sync() {
@@ -16,67 +20,174 @@ async function sync() {
     await refresh()
   } catch (e) { toast.add({ title: errorMessage(e), color: 'error' }) } finally { syncing.value = false }
 }
+
+// Donjon choisi : dans l'adresse (?d=zoneId), pour pouvoir partager le lien
+const dungeons = computed(() => data.value?.dungeons ?? [])
+const selected = computed(() => dungeons.value.find(d => String(d.zoneId) === route.query.d) ?? null)
+const choose = (zoneId: number) => router.replace({ query: { d: zoneId } })
+
+// Recherche : tape un bout du nom, Entree prend le premier
+const search = ref('')
+const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+const matches = computed(() => {
+  const q = norm(search.value.trim())
+  return q ? dungeons.value.filter(d => norm(d.zoneName).includes(q)) : dungeons.value
+})
+function chooseFirst() {
+  const d = matches.value[0]
+  if (d) { choose(d.zoneId); search.value = '' }
+}
+
+const QUALITY_INK = (q: number | null) => `color-mix(in srgb, ${QUALITY_COLORS[q ?? 4] ?? QUALITY_COLORS[4]} 72%, #2a160a)`
+const ROLE_ORDER: Record<string, number> = { Tank: 0, Healer: 1, Melee: 2, Ranged: 2 }
 </script>
 
 <template>
-  <div class="space-y-4">
-    <div class="flex flex-wrap items-center gap-3">
-      <h1 class="text-3xl font-bold">Donjons</h1>
-      <span class="text-sm text-neutral-400">Classés selon ce que chaque membre (niveau 55+) peut y gagner, d'après les listes BiS Wowhead de sa spé.</span>
-      <UButton v-if="me?.isOfficer" class="ml-auto" size="sm" variant="outline" icon="i-lucide-refresh-cw" label="Mettre à jour les listes Wowhead" :loading="syncing" @click="sync" />
-    </div>
+  <TavernScene class="dungeons-scene">
+    <ParchmentSheet>
+      <header class="flex flex-wrap items-center gap-3">
+        <h1 class="dg-title">Les donjons</h1>
+        <button v-if="me?.isOfficer" type="button" class="dg-btn ml-auto" :disabled="syncing" @click="sync">
+          <UIcon name="i-lucide-refresh-cw" class="size-4" :class="syncing && 'animate-spin'" /> Mettre à jour les listes Wowhead
+        </button>
+      </header>
 
-    <UCard v-if="!data?.imported">
-      <p class="text-sm text-neutral-300">Les listes BiS Wowhead ne sont pas encore importées.<template v-if="me?.isOfficer"> Lance la mise à jour ci-dessus.</template></p>
-    </UCard>
+      <p v-if="!data?.imported" class="dg-note mt-3">Les listes BiS Wowhead ne sont pas encore importées.<template v-if="me?.isOfficer"> Lance la mise à jour ci-dessus.</template></p>
+      <template v-else>
+        <!-- Choix du donjon : recherche, ou un des donjons ou la guilde a le plus a gagner -->
+        <label class="dg-search">
+          <UIcon name="i-game-icons-magnifying-glass" class="size-5 shrink-0" />
+          <input v-model="search" type="search" placeholder="Quel donjon ? (Stratholme, Scholomance...)" aria-label="Chercher un donjon" autocomplete="off" @keydown.enter="chooseFirst">
+        </label>
+        <div class="dg-chips">
+          <button
+            v-for="d in matches" :key="d.zoneId" type="button" class="dg-chip" :class="{ 'is-on': selected?.zoneId === d.zoneId }"
+            @click="choose(d.zoneId); search = ''"
+          >
+            {{ d.zoneName }} <b>{{ d.players }}</b>
+          </button>
+          <p v-if="!matches.length" class="dg-note">Personne ne cherche rien dans un donjon qui porte ce nom.</p>
+        </div>
 
-    <template v-else>
-      <div class="grid gap-4 lg:grid-cols-2">
-        <UCard v-for="(d, i) in data.dungeons" :key="d.zoneId">
-          <template #header>
-            <div class="flex flex-wrap items-baseline gap-3">
-              <span class="text-lg font-bold tabular-nums text-gold-300">#{{ i + 1 }}</span>
-              <span class="text-base">{{ d.zoneName }}</span>
-              <span class="text-xs normal-case text-neutral-400">{{ d.players }} membre(s) intéressé(s)</span>
-              <UBadge class="ml-auto" color="primary" variant="subtle">Intérêt {{ d.score }}</UBadge>
-            </div>
-          </template>
+        <template v-if="selected">
+          <div class="dg-subtitle">
+            <h2>{{ selected.zoneName }}</h2>
+            <span class="dg-rule" />
+          </div>
+          <p class="dg-note">
+            {{ selected.players }} membre{{ selected.players > 1 ? 's' : '' }} y {{ selected.players > 1 ? 'cherchent' : 'cherche' }} quelque chose.
+            Objets du guide Wowhead de leur spé, et de leur liste BiS perso (marqués d'une étoile).
+          </p>
 
-          <p class="mb-1 text-[11px] uppercase tracking-wider text-neutral-500">Groupe proposé</p>
-          <ul class="mb-3 grid gap-1 text-sm sm:grid-cols-2">
-            <li v-for="m in d.group" :key="m.name" class="flex items-center gap-2">
-              <RoleIcon v-if="m.role in ROLE_LABELS" :role="m.role" :size="20" />
-              <UIcon v-else name="i-lucide-user" class="size-4 text-neutral-400" />
-              <NuxtLink :to="`/roster/${m.name}?tab=donjons`" class="font-medium hover:underline" :style="{ color: classColor(m.className) }">{{ m.name }}</NuxtLink>
-              <span v-if="m.helper" class="text-xs text-neutral-500">accompagne</span>
-              <span v-else class="text-xs tabular-nums text-neutral-400">intérêt {{ m.score }}</span>
-            </li>
-            <li v-if="d.group.length < 5" class="text-xs text-neutral-500">Il manque {{ 5 - d.group.length }} joueur(s) d'un rôle utile.</li>
-          </ul>
-
-          <UButton size="xs" variant="ghost" color="neutral" :icon="open === d.zoneId ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" :label="open === d.zoneId ? 'Masquer le détail' : 'Qui y gagne quoi'" @click="open = open === d.zoneId ? null : d.zoneId" />
-          <ul v-if="open === d.zoneId" class="mt-2 space-y-2 text-sm">
-            <li v-for="e in d.entries" :key="e.name">
-              <div class="flex items-baseline gap-2">
-                <NuxtLink :to="`/roster/${e.name}?tab=donjons`" class="font-medium hover:underline" :style="{ color: classColor(e.className) }">{{ e.name }}</NuxtLink>
-                <span class="text-xs text-neutral-500">{{ e.specName }}, {{ e.slots }} emplacement(s)</span>
-                <span class="ml-auto text-xs tabular-nums text-neutral-400">{{ e.score }}</span>
+          <ul class="dg-list">
+            <li v-for="e in selected.entries" :key="e.name" class="dg-card">
+              <CharacterAvatar :character="{ name: e.name, avatar: e.avatar, className: e.className, race: e.race }" :size="38" />
+              <div class="min-w-0 flex-1">
+                <p class="dg-quip">
+                  <template v-for="(part, k) in dungeonQuip(e.name, selected.zoneId, e.items[0]?.inList ?? false)" :key="k">
+                    <NuxtLink v-if="'name' in part" :to="`/roster/${e.name}`" class="dg-name" :style="{ '--class': CLASS_COLORS[e.className ?? ''] ?? '#6a4426' }">{{ e.name }}</NuxtLink>
+                    <span v-else-if="'item' in part" class="dg-item" :style="{ color: QUALITY_INK(e.items[0]!.quality) }">[{{ e.items[0]!.name }}]</span>
+                    <template v-else>{{ part.text }}</template>
+                  </template>
+                </p>
+                <p class="dg-items">
+                  <template v-for="(it, k) in e.items" :key="it.id">
+                    <template v-if="k">, </template>
+                    <UIcon v-if="it.inList" name="i-lucide-star" class="dg-star" title="Dans sa liste BiS" />
+                    <span :style="{ color: QUALITY_INK(it.quality) }">{{ it.name }}</span><span v-if="it.boss" class="dg-boss"> ({{ it.boss }})</span>
+                  </template>
+                </p>
               </div>
-              <p class="text-xs">
-                <template v-for="(it, k) in e.items" :key="it.id"><template v-if="k">, </template><ItemName :id="it.id" :name="it.name" :quality="it.quality" /><span class="text-neutral-500"> ({{ it.boss }})</span></template>
-              </p>
+              <RoleIcon v-if="e.role in ROLE_LABELS" :role="e.role" :size="20" />
             </li>
           </ul>
-        </UCard>
-      </div>
 
-      <UCard v-if="data.unmapped.length">
-        <template #header><span>Sans liste Wowhead</span><span class="ml-2 text-neutral-500">{{ data.unmapped.length }}</span></template>
-        <p class="mb-2 text-xs text-neutral-500">Spécialisation non renseignée, ou pas encore couverte par Wowhead.</p>
-        <p class="text-sm">
-          <template v-for="(u, k) in data.unmapped" :key="u.name"><template v-if="k">, </template><NuxtLink :to="`/roster/${u.name}?tab=butin`" class="hover:underline" :style="{ color: classColor(u.className) }">{{ u.name }}</NuxtLink><span class="text-neutral-500"> ({{ u.specName ?? 'spé ?' }})</span></template>
+          <div class="dg-subtitle">
+            <h2>Groupe proposé</h2>
+            <span class="dg-rule" />
+          </div>
+          <ul class="dg-group">
+            <li v-for="m in [...selected.group].sort((a, b) => (ROLE_ORDER[a.role] ?? 3) - (ROLE_ORDER[b.role] ?? 3))" :key="m.name">
+              <RoleIcon :role="m.role" :size="20" />
+              <NuxtLink :to="`/roster/${m.name}`" class="dg-name" :style="{ '--class': CLASS_COLORS[m.className ?? ''] ?? '#6a4426' }">{{ m.name }}</NuxtLink>
+              <span class="dg-boss">{{ m.helper ? 'pour accompagner' : 'y trouve son compte' }}</span>
+            </li>
+            <li v-if="selected.group.length < 5" class="dg-note">Il manque {{ 5 - selected.group.length }} joueur{{ 5 - selected.group.length > 1 ? 's' : '' }} d'un rôle utile.</li>
+          </ul>
+        </template>
+        <p v-else class="dg-hint">Choisis un donjon : la taverne te dit qui y traîner.</p>
+
+        <p v-if="data.unmapped.length" class="dg-note mt-4">
+          Sans liste du guide (spé non renseignée ou non couverte) :
+          <template v-for="(u, k) in data.unmapped" :key="u.name"><template v-if="k">, </template><NuxtLink :to="`/roster/${u.name}?tab=butin`" class="hover:underline">{{ u.name }}</NuxtLink></template>.
+          Leur liste BiS perso compte quand même.
         </p>
-      </UCard>
-    </template>
-  </div>
+      </template>
+    </ParchmentSheet>
+  </TavernScene>
 </template>
+
+<style scoped>
+.dungeons-scene :deep(.scene-panel) { width: min(100%, 60rem); }
+.dg-title { font-family: 'Alegreya', Georgia, serif; font-size: clamp(1.6rem, 3vw, 2.3rem); font-style: italic; font-weight: 800; line-height: 1; color: #5a1d0e; }
+.dg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.75rem;
+  border: 1px solid rgb(106 68 38 / 0.45);
+  border-radius: 0.375rem;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: 0.9rem;
+  font-weight: 700;
+  background: rgb(120 80 40 / 0.1);
+}
+.dg-btn:hover:not(:disabled) { background: rgb(120 80 40 / 0.2); }
+.dg-btn:disabled { opacity: 0.6; }
+.dg-note { font-size: 0.85rem; font-style: italic; color: #6a4426; }
+.dg-hint { margin-top: 1.5rem; text-align: center; font-family: 'Almendra', 'Alegreya', Georgia, serif; font-size: 1.2rem; color: #6a4426; }
+/* Recherche ecrite a l'encre sur une ligne du parchemin */
+.dg-search {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+  padding: 0.25rem 0.3rem;
+  border-bottom: 1px dashed rgb(90 55 25 / 0.55);
+  color: #8b2a22;
+}
+.dg-search:focus-within { border-bottom-style: solid; border-color: #8b2a22; }
+.dg-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-family: 'Alegreya', Georgia, serif; font-size: 1rem; font-weight: 700; color: #3a1f0f; }
+.dg-search input::placeholder { color: rgb(106 74 42 / 0.7); font-style: italic; font-weight: 500; }
+.dg-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+.dg-chip {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid rgb(106 68 38 / 0.4);
+  border-radius: 9999px;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #5a3a1a;
+  transition: background 0.15s;
+}
+.dg-chip b { margin-left: 0.2rem; color: #8b2a22; font-variant-numeric: tabular-nums; }
+.dg-chip:hover { background: rgb(120 70 30 / 0.12); }
+.dg-chip.is-on { color: #f1dcb4; background: #6b3424; border-color: #6b3424; }
+.dg-chip.is-on b { color: #f1dcb4; }
+.dg-subtitle { display: flex; align-items: center; gap: 1rem; margin: 1.2rem 0 0.2rem; }
+.dg-subtitle h2 { font-family: 'Alegreya', Georgia, serif; font-size: clamp(1.25rem, 2.2vw, 1.6rem); font-style: italic; font-weight: 800; color: #4a1f0e; white-space: nowrap; }
+.dg-rule { flex: 1; height: 2px; background: rgb(106 68 38 / 0.3); }
+.dg-list { display: grid; gap: 0.2rem; margin-top: 0.5rem; }
+.dg-card { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.55rem 0.4rem; border-bottom: 1px solid rgb(106 68 38 / 0.22); }
+/* Phrase de taverne, ecrite a la main */
+.dg-quip { font-family: 'Almendra', 'Alegreya', Georgia, serif; font-size: 1.08rem; line-height: 1.3; color: #3a1f0f; mix-blend-mode: multiply; }
+/* Nom a l'encre teintee de la couleur de classe (comme la feuille de raid) */
+.dg-name { font-family: 'Almendra', 'Alegreya', Georgia, serif; font-weight: 700; color: color-mix(in srgb, var(--class) 55%, #2a1206); }
+.dg-name:hover { text-decoration: underline; }
+.dg-item { font-weight: 700; }
+.dg-items { margin-top: 0.15rem; font-family: 'Alegreya', Georgia, serif; font-size: 0.82rem; font-weight: 600; }
+.dg-star { width: 0.8rem; height: 0.8rem; margin-right: 0.15rem; vertical-align: -1px; color: #b8860b; }
+.dg-boss { font-weight: 400; font-style: italic; color: #6a4426; }
+.dg-group { display: grid; gap: 0.3rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); margin-top: 0.5rem; }
+.dg-group li { display: flex; align-items: center; gap: 0.5rem; }
+</style>

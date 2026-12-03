@@ -44,8 +44,7 @@ const sections = computed(() => [
 
 <template>
   <TavernScene class="raids-scene">
-    <section class="list-frame">
-      <div class="list-sheet">
+    <ParchmentSheet>
         <header class="flex flex-wrap items-center gap-3">
           <h1 class="list-title">Raids de la guilde</h1>
           <button v-if="me?.isOfficer" type="button" class="list-btn ml-auto" :disabled="syncing" @click="sync">
@@ -69,37 +68,11 @@ const sections = computed(() => [
           </ul>
           <p v-else class="list-empty">{{ s.empty }}</p>
         </template>
-      </div>
-    </section>
+    </ParchmentSheet>
   </TavernScene>
 </template>
 
 <style scoped>
-/* Meme parchemin cloue que la feuille d'un raid (public/accueil/parchemin.webp, decoupe en neuf) */
-.list-frame {
-  --fw: 64px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  max-height: 100%;
-  border-style: solid;
-  border-width: var(--fw);
-  border-image: url('/accueil/parchemin.webp?v=2') 100 fill / var(--fw) stretch round;
-  filter: drop-shadow(0 10px 20px rgb(0 0 0 / 0.5));
-}
-.list-sheet {
-  min-height: 0;
-  overflow-y: auto;
-  margin: -22px;
-  padding: 0.5rem 0.75rem;
-  color: #3a1f0f;
-  scrollbar-width: thin;
-  scrollbar-color: rgb(106 68 38 / 0.5) transparent;
-}
-@media (max-width: 640px) {
-  .list-frame { --fw: 44px; }
-  .list-sheet { margin: -16px; padding: 0.25rem; }
-}
 .list-title { font-family: 'Alegreya', Georgia, serif; font-size: clamp(1.75rem, 3.4vw, 2.6rem); font-style: italic; font-weight: 800; line-height: 1; color: #5a1d0e; }
 .list-btn {
   display: inline-flex;

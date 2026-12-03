@@ -10,14 +10,15 @@ export const STAT_DEFS = [
   { key: 'rangedAttackPower', label: 'Puissance d\'attaque à distance' },
   { key: 'spellPower', label: 'Dégâts et soins des sorts' },
   { key: 'healing', label: 'Soins' },
-  { key: 'hit', label: 'Toucher (%)' },
-  { key: 'spellHit', label: 'Toucher des sorts (%)' },
-  { key: 'crit', label: 'Coups critiques (%)' },
-  { key: 'spellCrit', label: 'Critique des sorts (%)' },
+  // rating : le jeu (addon, Battle.net) donne un score ; au niveau 60, 10 de toucher = 1 %, 14 de critique = 1 %...
+  { key: 'hit', label: 'Toucher (%)', rating: 10 },
+  { key: 'spellHit', label: 'Toucher des sorts (%)', rating: 8 },
+  { key: 'crit', label: 'Coups critiques (%)', rating: 14 },
+  { key: 'spellCrit', label: 'Critique des sorts (%)', rating: 14 },
   { key: 'defense', label: 'Défense' },
-  { key: 'dodge', label: 'Esquive (%)' },
-  { key: 'parry', label: 'Parade (%)' },
-  { key: 'block', label: 'Blocage (%)' },
+  { key: 'dodge', label: 'Esquive (%)', rating: 12 },
+  { key: 'parry', label: 'Parade (%)', rating: 20 },
+  { key: 'block', label: 'Blocage (%)', rating: 5 },
   { key: 'blockValue', label: 'Valeur de blocage' },
   { key: 'mp5', label: 'Mana toutes les 5 s' },
   { key: 'fireResistance', label: 'Résistance au Feu' },
@@ -41,11 +42,15 @@ export function statDiff(next?: ItemStats | null, current?: ItemStats | null) {
   return STAT_DEFS.map(d => ({ ...d, value: (next?.[d.key] ?? 0) - (current?.[d.key] ?? 0) })).filter(d => d.value !== 0)
 }
 
-/** Libelle facon jeu : « +12 Force », « 450 Armure ». */
+/** Libelle facon jeu : « +12 Force », « 450 Armure », « +1,5 % Coups critiques » (score converti en pourcentage). */
 export function formatStat(key: StatKey, value: number, signed = false) {
-  const def = STAT_DEFS.find(d => d.key === key)!
+  const def: { label: string, rating?: number } = STAT_DEFS.find(d => d.key === key)!
   const sign = signed || key !== 'armor' ? (value > 0 ? '+' : '') : ''
-  return `${sign}${value} ${def.label.replace(' (%)', '')}${def.label.endsWith('(%)') ? ' %' : ''}`
+  if (def.rating) {
+    const pct = (value / def.rating).toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+    return `${sign}${pct} % ${def.label.replace(' (%)', '')}`
+  }
+  return `${sign}${value} ${def.label}`
 }
 
 /** Cles de GetItemStats (addon) vers nos cles. */

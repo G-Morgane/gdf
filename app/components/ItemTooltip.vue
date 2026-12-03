@@ -7,6 +7,8 @@ const props = defineProps<{
   slotLabel: string
   enchant?: string | null
   source?: string | null
+  /** « Lié quand ramassé »... (fiche Wowhead) ; sans info, la ligne n'est pas affichee */
+  binding?: string | null
   itemId?: number | null
   header?: string
   headerTone?: 'neutral' | 'gold' | 'green'
@@ -29,7 +31,7 @@ const diff = computed(() => props.compareTo !== undefined && props.stats ? statD
     <template v-if="name">
       <p class="text-sm font-semibold" :style="{ color: QUALITY_COLORS[quality ?? 1] }">{{ name }}</p>
       <p v-if="itemLevel" class="text-amber-300">Niveau d'objet {{ itemLevel }}</p>
-      <p class="text-neutral-200">Lié quand ramassé</p>
+      <p v-if="binding" class="text-neutral-200">{{ binding }}</p>
       <div class="flex justify-between text-neutral-200"><span>{{ slotLabel }}</span><span>{{ QUALITY_LABELS[quality ?? 1] }}</span></div>
       <p v-for="l in base" :key="l.key" class="text-neutral-100">{{ formatStat(l.key, l.value) }}</p>
       <p v-if="enchant" class="text-[#1eff00]">{{ enchant }}</p>

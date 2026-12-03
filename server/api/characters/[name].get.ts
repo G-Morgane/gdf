@@ -127,6 +127,7 @@ export default defineEventHandler(async (event) => {
   // Provenance des objets portes, pour leur infobulle
   const wowIds = [...new Set(character.equipment.map(e => e.itemId).filter(id => id > 0))]
   const equipmentSources: Record<number, string> = {}
+  const equipmentBindings: Record<number, string> = {}
   if (wowIds.length) {
     const catalog = await db.select({ id: schema.items.id, wowItemId: schema.items.wowItemId, source: schema.items.source })
       .from(schema.items).where(inArray(schema.items.wowItemId, wowIds))
@@ -136,7 +137,11 @@ export default defineEventHandler(async (event) => {
       : []
     // D'abord la fiche Wowhead importee en base (en francais), sinon la liste BiS, sinon la source saisie au catalogue
     const imported = await db.select().from(schema.wowheadItems).where(inArray(schema.wowheadItems.wowItemId, wowIds))
-    for (const w of imported) { const t = itemSourceLabel(w); if (t) equipmentSources[w.wowItemId] = t }
+    for (const w of imported) {
+      const t = itemSourceLabel(w)
+      if (t) equipmentSources[w.wowItemId] = t
+      if (w.binding) equipmentBindings[w.wowItemId] = w.binding
+    }
     for (const c of catalog) {
       const o = origins.find(x => x.itemId === c.id)
       const text = o ? tidySource(describeSource(o)) : null
@@ -145,5 +150,5 @@ export default defineEventHandler(async (event) => {
     for (const c of catalog) if (c.wowItemId && !equipmentSources[c.wowItemId]) { const t = tidySource(c.source); if (t) equipmentSources[c.wowItemId] = t }
   }
 
-  return { canEdit, equipmentSources, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
+  return { canEdit, equipmentSources, equipmentBindings, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
 })

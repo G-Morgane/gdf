@@ -31,6 +31,7 @@ const props = defineProps<{
   bisState?: 'pending' | 'done' | null
   /** Provenance de l'objet porte (boss et zone, artisanat...) */
   source?: string | null
+  binding?: string | null
 }>()
 const emit = defineEmits<{ click: [] }>()
 
@@ -66,7 +67,7 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
     >
       <ItemTooltip
         :name="item?.name" :item-level="item?.itemLevel" :quality="item?.quality" :slot-label="slotLabel" :enchant="item?.enchant"
-        :item-id="item?.itemId || null" :stats="item?.stats" :source="source" :header="compare?.length ? 'Équipé actuellement' : undefined"
+        :item-id="item?.itemId || null" :stats="item?.stats" :source="source" :binding="binding" :header="compare?.length ? 'Équipé actuellement' : undefined"
       />
       <ItemTooltip
         v-for="b in compare" :key="b.id"

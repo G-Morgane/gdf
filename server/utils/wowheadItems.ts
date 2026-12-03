@@ -18,6 +18,7 @@ export interface WowheadItemInfo {
   icon: string | null
   quality: number | null
   itemLevel: number | null
+  binding: string | null
   sourceType: ItemSourceType | null
   sourceName: string | null
   zoneId: number | null
@@ -65,7 +66,7 @@ async function get(url: string) {
 /** XML Forever : fiche de base et provenance quand Wowhead la detaille. */
 export async function fetchForeverItem(wowItemId: number): Promise<WowheadItemInfo> {
   const xml = await get(`https://www.wowhead.com/forever/fr/item=${wowItemId}&xml`)
-  const empty: WowheadItemInfo = { wowItemId, name: null, icon: null, quality: null, itemLevel: null, sourceType: null, sourceName: null, zoneId: null, zoneName: null, found: false }
+  const empty: WowheadItemInfo = { wowItemId, name: null, icon: null, quality: null, itemLevel: null, binding: null, sourceType: null, sourceName: null, zoneId: null, zoneName: null, found: false }
   if (!/<item id=/.test(xml)) return empty
   let json: Record<string, any> = {}
   try { json = JSON.parse(`{${cdata(xml, 'json') ?? ''}}`) } catch { /* fiche sans json : on garde le reste */ }
@@ -73,7 +74,9 @@ export async function fetchForeverItem(wowItemId: number): Promise<WowheadItemIn
   const info: WowheadItemInfo = {
     ...empty, found: true, name: cdata(xml, 'name')?.replace(/^\[(.*)\]$/, '$1') ?? null, icon, // [Nom] : pas encore traduit
     quality: Number(xml.match(/<quality id="(\d+)"/)?.[1] ?? NaN) || null,
-    itemLevel: Number(xml.match(/<level>(\d+)<\/level>/)?.[1] ?? NaN) || null
+    itemLevel: Number(xml.match(/<level>(\d+)<\/level>/)?.[1] ?? NaN) || null,
+    // Liaison : texte qui suit le marqueur <!--bo--> de l'infobulle (« Lié quand équipé »)
+    binding: cdata(xml, 'htmlTooltip')?.match(/<!--bo-->(?:<br\s*\/?>)?([^<]+)/)?.[1]?.trim() || null
   }
   const codes: number[] = json.source ?? []
   const more: SourceMore = (json.sourcemore as SourceMore[] | undefined)?.[0] ?? {}

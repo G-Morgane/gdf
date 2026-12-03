@@ -1,0 +1,1 @@
+ALTER TABLE "wowhead_items" ADD COLUMN "binding" text;

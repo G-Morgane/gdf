@@ -128,7 +128,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       v-if="tab === 'apercu'"
       :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
       :professions="data.professions" :fights="data.recentFights" :snapshots="data.snapshots" :awards="data.awards"
-      :scan="lastScan" :sources="data.equipmentSources" :can-edit-avatar="data.canEdit" @avatar="avatarOpen = true"
+      :scan="lastScan" :sources="data.equipmentSources" :bindings="data.equipmentBindings" :can-edit-avatar="data.canEdit" @avatar="avatarOpen = true"
     />
 
     <!-- ===== BiS et butin : fenetre de personnage avec comparaison BiS au survol ===== -->
@@ -137,7 +137,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       <CharacterBook
         left-only
         :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
-        :professions="[]" :fights="[]" :snapshots="[]" :awards="[]" :scan="lastScan" :sources="data.equipmentSources"
+        :professions="[]" :fights="[]" :snapshots="[]" :awards="[]" :scan="lastScan" :sources="data.equipmentSources" :bindings="data.equipmentBindings"
         :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s"
       />
       <BookPage side="right">

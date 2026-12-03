@@ -189,6 +189,7 @@ export const wowheadItems = pgTable('wowhead_items', {
   icon: text('icon'),
   quality: integer('quality'),
   itemLevel: integer('item_level'),
+  binding: text('binding'), // « Lié quand ramassé », « Lié quand équipé »... (texte du jeu, en francais)
   sourceType: text('source_type'), // craft | drop | container | pvp | quest | vendor | world | other (null : inconnue)
   sourceName: text('source_name'), // boss, marchand, quete, ou metier pour l'artisanat
   zoneId: integer('zone_id'),

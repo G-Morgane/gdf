@@ -36,6 +36,7 @@ function fromNow(d: string | Date) {
 <template>
   <div class="notice-wrap">
     <component :is="next ? NuxtLink : 'div'" :to="next ? `/raids/${next.id}` : undefined" class="notice">
+      <span class="notice-under" aria-hidden="true" />
       <span class="notice-img" aria-hidden="true" />
       <div class="notice-text">
         <p class="notice-kicker">Prochain raid<template v-if="next">, {{ fromNow(next.startAt).toLowerCase() }}</template></p>
@@ -75,6 +76,18 @@ function fromNow(d: string | Date) {
   /* Ecrit a la main, comme les titres du livre */
   font-family: 'Almendra', 'Alegreya', Georgia, serif;
 }
+/* Cuir sous la plaque decoupee : bouche les fentes d'un pixel entre les morceaux (arrondis de position) */
+.notice-under, .notice-img {
+  /* Ton de la carte des donjons voisine : cuir plus sombre et mat, dans l'ombre de la salle */
+  filter: brightness(0.72) saturate(1.05) sepia(0.28) hue-rotate(-6deg);
+}
+.notice-under {
+  position: absolute;
+  inset: 2.5cqw;
+  border-radius: 2cqw;
+  background: url('/accueil/taverne/plaque.webp') 50% 50% / 130% 130% no-repeat;
+  pointer-events: none;
+}
 .notice-img {
   position: absolute;
   inset: 0;
@@ -106,7 +119,7 @@ function fromNow(d: string | Date) {
   font-weight: 700;
   font-variant: small-caps;
   letter-spacing: 0.06em;
-  color: #6a3c1c;
+  color: #4a2812;
 }
 .notice-title {
   font-size: 11.0cqw;
@@ -127,7 +140,7 @@ function fromNow(d: string | Date) {
 .notice-places {
   font-size: 7.6cqw;
   font-weight: 700;
-  color: #2f5a1c;
+  color: #1f4012;
 }
 .notice-places.is-full { color: #8b2a22; }
 .notice-roles {

@@ -265,7 +265,6 @@ const glareStyle = computed(() => ({
 .notice-anchor { pointer-events: auto; }
 /* Plaque clouee au mur, a hauteur de la carte : a peine assombrie (meme ton que la carte), ombre courte */
 .notice-anchor :deep(.notice) { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
-.notice-anchor :deep(.notice-img) { filter: brightness(0.9); }
 .notice-anchor :deep(.notice:hover .notice-title) { text-decoration: underline; }
 .sign {
   position: relative;

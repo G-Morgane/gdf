@@ -397,7 +397,8 @@ const ribbons = computed(() => {
 .ribbon:not(.is-active):hover { transform: translateX(0.9cqw); clip-path: inset(-30% -30% -30% calc(var(--clip) - 0.9cqw)); }
 .ribbon:hover .ribbon-img, .ribbon.is-active .ribbon-img { filter: drop-shadow(0.25cqw 0 0.3cqw rgb(30 12 4 / 0.45)); }
 /* Signet de la page ouverte : tire hors du livre, plus grand, couleurs franches et ombre portee sur la table */
-.ribbon.is-active { left: 99.6%; z-index: 2; transform: scale(1.18); transform-origin: 30% 50%; }
+/* Pose sur la page, par-dessus la tranche et la lumiere du papier (z 2), sous les infobulles (z 30) */
+.ribbon.is-active { left: 94.8%; z-index: 4; transform: scale(1.18); transform-origin: 30% 50%; }
 .ribbon.is-active .ribbon-img {
   filter: brightness(1.1) saturate(1.15) drop-shadow(0.35cqw 0.15cqw 0.35cqw rgb(20 8 2 / 0.6)) drop-shadow(0 0 0.5cqw rgb(255 190 110 / 0.35)) !important;
 }

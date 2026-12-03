@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import type { BuffStatus } from '~/utils/raidBuffs'
 /**
  * Feuille de raid facon parchemin cloue dans un cadre en bois : titre, date, lien Discord, totaux par role,
- * groupes de 5 (avatar, nom, icone de role, places libres), puis reserve, incertains et absents repliables.
+ * groupes de 5 (avatar, nom, icone de role, places libres), puis reserve et incertains deplies, absents replies.
  * Officier : tout se gere ici (places, validation ou recalcul de la composition, perso relie a chaque ligne).
  * Fond : public/accueil/parchemin.webp (bois, clous et papier) decoupe en neuf (border-image).
  */
@@ -87,6 +88,18 @@ const shownGroups = computed(() => {
   })
 })
 
+// Buffs et affaiblissements apportes par les joueurs places dans les groupes
+const buffs = computed(() => raidBuffs(props.groups))
+const buffTitle = (b: BuffStatus) => {
+  const who = b.providers.length ? `Apporté par ${b.providers.join(', ')}` : 'Personne pour l\'apporter'
+  const gaps = b.missingGroups.length ? `. Manque dans : groupe${b.missingGroups.length > 1 ? 's' : ''} ${b.missingGroups.join(', ')}` : ''
+  return `${b.def.label} (${b.def.hint}). ${who}${gaps}`
+}
+const buffKinds = computed(() => [
+  { label: 'Buffs', items: buffs.value.filter(b => b.def.kind === 'buff') },
+  { label: 'Affaiblissements', items: buffs.value.filter(b => b.def.kind === 'debuff') }
+])
+
 const dayFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 const hourFmt = new Intl.DateTimeFormat('fr-FR', { hour: 'numeric', minute: '2-digit' })
 const date = computed(() => {
@@ -97,8 +110,8 @@ const date = computed(() => {
 
 const lists = computed(() => [
   ...(props.unplaced?.length ? [{ label: 'À vérifier', items: props.unplaced, open: true }] : []),
-  { label: 'En réserve', items: props.reserve, open: false },
-  { label: 'Incertains', items: props.tentative, open: false },
+  { label: 'En réserve', items: props.reserve, open: true },
+  { label: 'Incertains', items: props.tentative, open: true },
   { label: 'Absents', items: props.absent, open: false }
 ])
 
@@ -165,6 +178,22 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
             </li>
           </ul>
         </div>
+      </div>
+
+      <!-- Buffs du raid : vert = couvert, ambre = une partie des groupes ou des sorts, rouge = absent -->
+      <div class="sheet-subtitle">
+        <h2>Buffs du raid</h2>
+        <span class="sheet-rule" />
+      </div>
+      <div v-for="k in buffKinds" :key="k.label" class="buff-row">
+        <span class="buff-kind">{{ k.label }}</span>
+        <span
+          v-for="b in k.items" :key="b.def.key" class="buff" :title="buffTitle(b)"
+          :class="b.have >= b.of && b.of ? 'is-ok' : b.have ? 'is-part' : 'is-off'"
+        >
+          <UIcon :name="b.def.icon" class="buff-icon" />{{ b.def.label }}
+          <b v-if="b.of > 1">{{ b.have }}/{{ b.of }}</b>
+        </span>
       </div>
 
       <!-- Deposer ici retire un joueur des groupes -->
@@ -259,6 +288,25 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
   white-space: nowrap;
 }
 .sheet-rule { flex: 1; height: 2px; background: var(--line); }
+.buff-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; margin-top: 0.6rem; }
+.buff-kind { width: 8.5rem; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-soft); }
+.buff {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem 0.15rem 0.35rem;
+  border: 1px solid currentColor;
+  border-radius: 9999px;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: help;
+}
+.buff b { font-variant-numeric: tabular-nums; }
+.buff-icon { width: 1.05rem; height: 1.05rem; }
+.buff.is-ok { color: #2f5a14; background: rgb(60 110 30 / 0.1); }
+.buff.is-part { color: #8a4b08; background: rgb(200 120 20 / 0.12); }
+.buff.is-off { color: #8b2a22; border-style: dashed; opacity: 0.6; }
 .sheet-note { margin-top: 0.15rem; font-size: 0.8rem; font-style: italic; color: var(--ink-soft); }
 
 .sheet-totals {

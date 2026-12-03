@@ -68,11 +68,11 @@ const pos = reactive({ x: 0, y: 0, px: 50, py: 50 }) // x, y de -1 a 1 ; px, py 
 const active = ref(false)
 const tiltEnabled = ref(false)
 const box = reactive({ width: 0, height: 0, left: 0, top: 0 }) // cadre de l'illustration (equivalent object-cover)
-const roofBand = ref(0) // hauteur du toit (px) au-dessus de la salle visible ; 0 en mode defilement (portrait)
 // Rognage maximal de l'illustration (px) sur ecran large : voute du plafond et plancher devant le comptoir,
 // sans toucher l'enseigne (posee par-dessus), la carte ni l'affiche du raid (y >= 330)
 const MAX_CROP = { top: 240, bottom: 160 }
-const ROOF_MIN_BAND = 0.08 // part minimale de la hauteur laissee au toit (bornee entre 36 et 110 px)
+// Largeur minimale visible en paysage : de l'ours (KEEP_LEFT) jusqu'apres l'affiche du raid (x 3098)
+const MIN_VISIBLE_W = 2700
 const panning = ref(false) // ecran plus etroit que l'illustration en hauteur pleine : on fait defiler la scene
 let frame = 0
 let observer: ResizeObserver | undefined
@@ -80,35 +80,27 @@ let observer: ResizeObserver | undefined
 function fitArt() {
   const el = root.value
   if (!el) return
-  // Paysage : la salle sous une bande de toit toujours visible (au moins ROOF_MIN_BAND de la hauteur).
-  // 1. Toute la hauteur sous le toit, les cotes (extensions) rognes symetriquement selon la largeur.
-  // 2. Fenetre plus etroite que le 16:9 : on garde au moins la zone SAFE en largeur ; l'image se pose en bas
-  //    et le toit prend la place au-dessus.
-  // 3. Fenetre plus large que le panorama : l'image remplit la largeur et perd du plafond (sous le toit)
-  //    et du plancher, jusqu'a MAX_CROP ; au-dela (tres ultra-large), bandes laterales (fond.webp).
+  // Paysage : l'illustration remplit l'ecran (equivalent cover), dans deux limites :
+  // - en largeur, toujours au moins MIN_VISIBLE_W (ecran plus etroit que le 16:10, ex. 4:3) : l'image se pose
+  //   en bas et le mur (fond.webp) apparait au-dessus ;
+  // - en hauteur, rognage du plafond et du plancher jusqu'a MAX_CROP (ultra-large) ; au-dela, bandes laterales.
+  // Rognage lateral asymetrique : centre, mais jamais a gauche de KEEP_LEFT (l'ours entier avant le bar).
   const W = el.clientWidth
   const H = el.clientHeight
   const wasPanning = panning.value
   panning.value = W / H < 1
-  const band = Math.min(Math.max(H * ROOF_MIN_BAND, 36), 110)
-  const avail = H - band
-  const landscape = Math.min(
-    Math.max(Math.min(avail / ART.h, W / SAFE.w), W / ART.w),
-    avail / (ART.h - MAX_CROP.top - MAX_CROP.bottom)
-  )
-  const scale = panning.value ? H / ART.h : landscape
+  const scale = panning.value
+    ? H / ART.h
+    : Math.min(Math.max(H / ART.h, W / ART.w), W / MIN_VISIBLE_W, H / (ART.h - MAX_CROP.top - MAX_CROP.bottom))
   box.width = ART.w * scale
   box.height = ART.h * scale
-  // Exces de hauteur reparti entre plafond et plancher selon MAX_CROP
-  const excess = Math.max(0, box.height - (H - band))
-  const bottomCrop = excess * MAX_CROP.bottom / (MAX_CROP.top + MAX_CROP.bottom)
-  box.top = panning.value ? (H - box.height) / 2 : H - box.height + bottomCrop
-  roofBand.value = panning.value ? 0 : Math.max(box.top, band)
-  // Portrait : toute la hauteur, la scene deborde et se parcourt au doigt (depart sur la tablee)
-  // Rognage lateral asymetrique : on centre, mais sans jamais couper a gauche de KEEP_LEFT (l'ours entier avant le bar)
+  const excess = box.height - H
+  box.top = panning.value || excess <= 0 ? H - box.height : -excess * MAX_CROP.top / (MAX_CROP.top + MAX_CROP.bottom)
+  if (panning.value) box.top = (H - box.height) / 2
   const visible = W / scale
   const artLeft = visible < ART.w ? Math.max(0, Math.min((ART.w - visible) / 2, KEEP_LEFT)) : (ART.w - visible) / 2
   box.left = panning.value ? 0 : -artLeft * scale
+  // Portrait : toute la hauteur, la scene deborde et se parcourt au doigt (depart sur la tablee)
   if (panning.value && !wasPanning) nextTick(() => { el.scrollLeft = 1800 * scale - W / 2 })
 }
 
@@ -150,26 +142,16 @@ const planeStyle = (p: Plane) => ({
   ...boxStyle.value,
   transform: `translate3d(${(-pos.x * p.depth).toFixed(1)}px, ${(-pos.y * p.depth * 0.5).toFixed(1)}px, 0) scale(${p.scale})`
 })
-// Enseigne jamais coupee par le bord gauche (12 px de marge mini) ni cachee sous le toit
+// Enseigne jamais coupee par le bord gauche ni par le haut de l'ecran (12 px de marge mini)
 const signStyleBox = computed(() => {
   if (!box.width) return { left: pct(SIGN.x, ART.w), top: pct(SIGN.y, ART.h), width: pct(SIGN.w, ART.w) }
   const k = box.width / ART.w
-  // Plafond rogne sous le toit : l'enseigne redescend juste sous l'avant-toit
-  return { left: `${Math.max(SIGN.x * k, 12 - box.left)}px`, top: `${Math.max(SIGN.y * k, roofBand.value - box.top)}px`, width: `${SIGN.w * k}px` }
+  // Plafond rogne : l'enseigne redescend juste sous le haut de l'ecran
+  return { left: `${Math.max(SIGN.x * k, 12 - box.left)}px`, top: `${Math.max(SIGN.y * k, 12 - box.top)}px`, width: `${SIGN.w * k}px` }
 })
 // Affiche du prochain raid, clouee au mur entre la carte des donjons et le tonneau, a hauteur de la carte
 const NOTICE = { x: 2668, y: 536, w: 430, depth: 4 }
 const noticePlaneStyle = computed(() => planeStyle({ id: 'pancarte', depth: NOTICE.depth, scale: 1.01, objects: [] }))
-// Toit en bardeaux (2000 x 501) : toujours au-dessus de la taverne, sur toute la largeur, de haut de fenetre
-// jusqu'a l'avant-toit qui deborde un peu sur la salle. Les chaines de l'enseigne passent dessous.
-// Bande plus haute que l'image (fenetre etroite et haute) : le toit s'agrandit pour la couvrir (cover, cale en bas).
-const ROOF = { w: 2000, h: 501, eave: 0.06 } // eave : debord de l'avant-toit, en part de la hauteur de l'image du toit
-const roofStyle = computed(() => {
-  const el = root.value
-  if (!box.width || !el || roofBand.value <= 2) return null
-  const overlap = el.clientWidth * ROOF.h / ROOF.w * ROOF.eave
-  return { top: '0', height: `${roofBand.value + overlap}px` }
-})
 const signPlaneStyle = computed(() => planeStyle({ id: 'enseigne', depth: SIGN.depth, scale: 1.01, objects: [] }))
 const glareStyle = computed(() => ({
   background: `radial-gradient(circle at ${pos.px}% ${pos.py}%, rgb(255 214 150 / 0.08), transparent 32%)`,
@@ -222,7 +204,6 @@ const glareStyle = computed(() => ({
       </h1>
     </div>
     <!-- Toit au-dessus de la taverne, seulement quand la fenetre laisse une bande en haut -->
-    <div v-if="roofStyle" class="roof" :style="roofStyle" aria-hidden="true" />
     <!-- Reflet de lumiere qui suit le curseur -->
     <div class="glare pointer-events-none absolute inset-0 mix-blend-soft-light" :style="glareStyle" />
   </section>
@@ -258,14 +239,6 @@ const glareStyle = computed(() => ({
   background: url('/accueil/taverne/fond.webp') center / cover no-repeat;
 }
 .is-panning .backdrop { display: none; }
-.roof {
-  position: absolute;
-  left: 0;
-  right: 0;
-  background: url('/accueil/taverne/toit.webp') center bottom / cover no-repeat;
-  filter: drop-shadow(0 6px 10px rgb(0 0 0 / 0.55));
-  pointer-events: none;
-}
 
 /* ---- Enseigne ---- */
 .sign-anchor { margin: 0; }
@@ -350,11 +323,11 @@ const glareStyle = computed(() => ({
   animation: breathe 4.2s ease-in-out infinite;
 }
 
-/* ---- Feu de cheminee (foyer vers x 34 %, buches vers y 71 % de l'illustration) ---- */
+/* ---- Feu de cheminee (foyer vers x 34 %, coeur des flammes vers y 62 % de l'illustration) ---- */
 .fire-glow {
   position: absolute;
   left: 34.4%;
-  top: 62%;
+  top: 55%;
   width: 33.5%;
   height: 95%;
   translate: -50% -50%;
@@ -366,7 +339,7 @@ const glareStyle = computed(() => ({
 .fire-core {
   position: absolute;
   left: 34.2%;
-  top: 61%;
+  top: 54%;
   width: 9.9%;
   height: 32%;
   translate: -50% -50%;
@@ -381,7 +354,7 @@ const glareStyle = computed(() => ({
 .embers {
   position: absolute;
   left: 30.6%;
-  top: 38%;
+  top: 34%;
   width: 7.2%;
   height: 32%;
   pointer-events: none;

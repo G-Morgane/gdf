@@ -4,6 +4,7 @@ import type { EquipmentItem } from '~~/server/db/schema'
 /** Objet BiS vise pour une case, compare a l'objet porte dans l'infobulle. */
 export interface BisCompare {
   id: number
+  wowItemId?: number | null
   name: string
   itemLevel: number | null
   quality: number | null
@@ -58,11 +59,11 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
 
     <div
       v-if="hasTooltip"
-      class="pointer-events-none invisible absolute z-30 flex gap-1.5 opacity-0 transition-opacity group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100"
+      class="pointer-events-none invisible absolute z-30 flex gap-1.5 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100"
       :class="{
-        'left-full top-0 ml-2': tooltipSide === 'right',
-        'right-full top-0 mr-2 flex-row-reverse': tooltipSide === 'left',
-        'bottom-full left-1/2 mb-2 -translate-x-1/2': tooltipSide === 'top'
+        'left-full top-0 pl-2': tooltipSide === 'right',
+        'right-full top-0 pr-2 flex-row-reverse': tooltipSide === 'left',
+        'bottom-full left-1/2 pb-2 -translate-x-1/2': tooltipSide === 'top'
       }"
     >
       <ItemTooltip
@@ -71,7 +72,7 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
       />
       <ItemTooltip
         v-for="b in compare" :key="b.id"
-        :name="b.name" :item-level="b.itemLevel" :quality="b.quality" :slot-label="slotLabel" :source="b.source"
+        :name="b.name" :item-level="b.itemLevel" :quality="b.quality" :slot-label="slotLabel" :source="b.source" :item-id="b.wowItemId"
         :header="bisHeader(b)" :header-tone="b.obtained ? 'green' : 'gold'" :gain="b.obtained ? null : b.gain"
         :stats="b.stats" :compare-to="b.obtained ? undefined : (item?.stats ?? {})"
       />

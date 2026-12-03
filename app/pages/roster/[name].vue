@@ -74,7 +74,7 @@ const bisBySlot = computed(() => {
   const eq = c.value.equipment
   const toCompare = (b: BisRow, slot: string): BisCompare => {
     const worn = eq.find(e => e.slot === slot)
-    return { id: b.item.id, name: b.item.name, itemLevel: b.item.itemLevel, quality: b.item.quality, source: b.item.source, rank: b.rank, obtained: !!b.obtainedAt || b.equipped, stats: b.item.stats,
+    return { id: b.item.id, wowItemId: b.item.wowItemId, name: b.item.name, itemLevel: b.item.itemLevel, quality: b.item.quality, source: b.item.source, rank: b.rank, obtained: !!b.obtainedAt || b.equipped, stats: b.item.stats,
       gain: b.item.itemLevel != null ? b.item.itemLevel - (worn?.itemLevel ?? 0) : null }
   }
   const groups: Record<string, BisRow[]> = {}

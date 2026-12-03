@@ -43,7 +43,12 @@ const diff = computed(() => props.compareTo !== undefined && props.stats ? statD
       </div>
       <p v-if="source" class="mt-1 text-gold-300">Provenance : {{ source }}</p>
       <p v-if="note" class="mt-1 text-neutral-400">{{ note }}</p>
-      <p v-if="itemId" class="mt-1 text-neutral-500">Objet {{ itemId }}</p>
+      <a
+        v-if="itemId" :href="`https://www.wowhead.com/forever/fr/item=${itemId}`" target="_blank" rel="noopener"
+        class="wh-link mt-1.5 inline-flex items-center gap-1 text-[#9ec5ff] hover:underline" @click.stop
+      >
+        Voir sur Wowhead<UIcon name="i-lucide-external-link" class="size-3" />
+      </a>
     </template>
     <p v-else class="text-neutral-500">{{ slotLabel }} : emplacement vide</p>
   </div>

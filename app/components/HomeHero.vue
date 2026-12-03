@@ -44,6 +44,8 @@ const PLANES: Plane[] = [
 ]
 // Bougies du lustre (px de l'illustration) : petite lueur qui vacille, chacune a son rythme
 const CANDLES = [{ x: 1345, y: 429 }, { x: 1468, y: 408 }, { x: 1638, y: 410 }, { x: 1801, y: 419 }, { x: 1895, y: 438 }]
+// Bougie posee sur la table des personnages (px de l'illustration) : flamme qui vacille et lueur sur la tablee
+const TABLE_CANDLE = { x: 2013, y: 1128 }
 // Braises : position de depart (en % du foyer), duree et decalage, choisis a la main pour un rendu irregulier
 const EMBERS = [
   { left: 30, delay: 0, duration: 3.2 }, { left: 55, delay: 1.1, duration: 2.6 }, { left: 70, delay: 2.3, duration: 3.6 },
@@ -197,6 +199,10 @@ const glareStyle = computed(() => ({
         </NuxtLink>
         <img v-else :src="o.src" alt="" draggable="false" class="decor absolute select-none" :class="`is-${o.id}`" :style="objectStyle(o)">
       </template>
+      <template v-if="p.id === 'tablee'">
+        <span class="table-glow" :style="{ left: pct(TABLE_CANDLE.x, ART.w), top: pct(TABLE_CANDLE.y, ART.h) }" aria-hidden="true" />
+        <span class="table-flame" :style="{ left: pct(TABLE_CANDLE.x, ART.w), top: pct(TABLE_CANDLE.y, ART.h) }" aria-hidden="true" />
+      </template>
     </div>
     <!-- Affiche du prochain raid, au mur entre la carte et le tonneau -->
     <div v-if="raids" class="plane absolute" :style="noticePlaneStyle">
@@ -264,7 +270,9 @@ const glareStyle = computed(() => ({
 .sign-anchor { margin: 0; }
 .notice-anchor { pointer-events: auto; }
 /* Plaque clouee au mur, a hauteur de la carte : a peine assombrie (meme ton que la carte), ombre courte */
-.notice-anchor :deep(.notice) { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); }
+.notice-anchor :deep(.notice) { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)); transition: filter 0.25s; }
+/* Meme halo chaud que les autres elements cliquables du decor */
+.notice-anchor :deep(.notice:hover), .notice-anchor :deep(.notice:focus-visible) { filter: drop-shadow(0 3px 5px rgb(0 0 0 / 0.5)) drop-shadow(0 0 8px rgb(255 180 100 / 0.45)); }
 .notice-anchor :deep(.notice:hover .notice-title) { text-decoration: underline; }
 .sign {
   position: relative;
@@ -432,6 +440,31 @@ const glareStyle = computed(() => ({
   pointer-events: none;
 }
 
+/* Bougie de la table : grande lueur posee sur la tablee et les visages, flamme qui danse */
+.table-glow {
+  position: absolute;
+  width: 9%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 9999px;
+  background: radial-gradient(circle, rgb(255 200 120 / 0.38), rgb(255 150 60 / 0.14) 40%, transparent 70%);
+  mix-blend-mode: screen;
+  animation: candle 2.1s ease-in-out infinite;
+  pointer-events: none;
+}
+.table-flame {
+  position: absolute;
+  width: 0.55%;
+  aspect-ratio: 0.55;
+  translate: -50% -70%;
+  border-radius: 50% 50% 45% 45% / 65% 65% 35% 35%;
+  background: radial-gradient(ellipse at 50% 70%, rgb(255 250 220 / 0.95), rgb(255 200 90 / 0.7) 45%, transparent 75%);
+  mix-blend-mode: screen;
+  transform-origin: 50% 90%;
+  animation: flicker 1.3s steps(1, end) infinite, sway 1.9s ease-in-out infinite;
+  pointer-events: none;
+}
+
 @keyframes glint {
   0%, 100% { opacity: 0.8; }
   30% { opacity: 1; }
@@ -474,7 +507,7 @@ const glareStyle = computed(() => ({
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fire-glow, .fire-core, .ember, .candle, .sign-rim, .decor.is-loup { animation: none; }
+  .fire-glow, .fire-core, .ember, .candle, .table-glow, .table-flame, .sign-rim, .decor.is-loup { animation: none; }
   .ember { display: none; }
 }
 </style>

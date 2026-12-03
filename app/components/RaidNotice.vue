@@ -36,6 +36,12 @@ function fromNow(d: string | Date) {
 <template>
   <div class="notice-wrap">
     <component :is="next ? NuxtLink : 'div'" :to="next ? `/raids/${next.id}` : undefined" class="notice">
+      <!-- Teinte de la carte des donjons voisine, mesuree a l'ecran : chaque canal ramene vers son brun rouge -->
+      <svg width="0" height="0" class="absolute" aria-hidden="true">
+        <filter id="notice-tint" color-interpolation-filters="sRGB">
+          <feColorMatrix type="matrix" values="0.70 0 0 0 0  0 0.50 0 0 0  0 0 0.42 0 0  0 0 0 1 0" />
+        </filter>
+      </svg>
       <span class="notice-under" aria-hidden="true" />
       <span class="notice-img" aria-hidden="true" />
       <div class="notice-text">
@@ -72,14 +78,15 @@ function fromNow(d: string | Date) {
   position: relative;
   display: block;
   aspect-ratio: 800 / 840;
-  color: #3a1f0f;
+  /* Encre brune ecrite a la main, comme les traits de la carte voisine */
+  color: #1c0a02;
   /* Ecrit a la main, comme les titres du livre */
   font-family: 'Almendra', 'Alegreya', Georgia, serif;
 }
 /* Cuir sous la plaque decoupee : bouche les fentes d'un pixel entre les morceaux (arrondis de position) */
 .notice-under, .notice-img {
   /* Ton de la carte des donjons voisine : cuir plus sombre et mat, dans l'ombre de la salle */
-  filter: brightness(0.72) saturate(1.05) sepia(0.28) hue-rotate(-6deg);
+  filter: sepia(0.85) saturate(1.5) brightness(0.68) hue-rotate(-6deg) url(#notice-tint);
 }
 .notice-under {
   position: absolute;
@@ -112,6 +119,10 @@ function fromNow(d: string | Date) {
   gap: 0.7cqw;
   line-height: 1.15;
   text-align: center;
+  /* L'encre se multiplie avec le cuir (grain et ombres passent a travers), legere bavure, ecrit un peu de travers */
+  mix-blend-mode: multiply;
+  text-shadow: 0 0 0.25cqw rgb(28 10 2 / 0.35);
+  transform: rotate(-1deg);
   overflow: hidden;
 }
 .notice-kicker {
@@ -119,7 +130,8 @@ function fromNow(d: string | Date) {
   font-weight: 700;
   font-variant: small-caps;
   letter-spacing: 0.06em;
-  color: #4a2812;
+  color: #2a1206;
+  opacity: 0.85;
 }
 .notice-title {
   font-size: 11.0cqw;
@@ -135,14 +147,14 @@ function fromNow(d: string | Date) {
   font-size: 6.7cqw;
   font-style: italic;
   line-height: 1.2;
-  color: #4f2f18;
+  color: #2a1206;
 }
 .notice-places {
   font-size: 7.6cqw;
   font-weight: 700;
-  color: #1f4012;
+  color: #12300a;
 }
-.notice-places.is-full { color: #8b2a22; }
+.notice-places.is-full { color: #5a0f08; }
 .notice-roles {
   display: flex;
   gap: 4cqw;
@@ -151,5 +163,5 @@ function fromNow(d: string | Date) {
   font-variant-numeric: tabular-nums;
 }
 .notice-roles span { display: inline-flex; align-items: center; gap: 1cqw; }
-.notice-roles img { width: 8cqw; height: 8cqw; filter: drop-shadow(0 0.2cqw 0.3cqw rgb(40 20 8 / 0.4)); }
+.notice-roles img { width: 8cqw; height: 8cqw; filter: sepia(0.5) contrast(1.1); }
 </style>

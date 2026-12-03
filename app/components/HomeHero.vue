@@ -283,9 +283,10 @@ const glareStyle = computed(() => ({
   width: 100%;
   height: auto;
   user-select: none;
-  /* Rapproche le dessin net de l'enseigne du rendu peint de la salle : contraste et saturation adoucis,
-     teinte chaude, contour a peine flou */
-  filter: brightness(0.68) contrast(0.88) saturate(1.05) sepia(0.32) hue-rotate(-6deg) blur(0.4px);
+  /* Rapproche le dessin net de l'enseigne du rendu peint de la salle : le mur est un brun rouge tres sature
+     (b/r ~ 0,14) quand l'enseigne d'origine est plus froide (b/r ~ 0,35) ; la saturation la rechauffe
+     (pas de sepia, qui la grisait), contraste adouci, contour a peine flou */
+  filter: brightness(0.66) contrast(0.9) saturate(1.6) hue-rotate(-4deg) blur(0.4px);
 }
 .sign-light {
   position: absolute;

@@ -52,9 +52,9 @@ const EMBERS = [
 ]
 
 // Enseigne de la guilde, suspendue en haut a gauche (px de l'illustration, par-dessus l'etagere a la plante)
-const SIGN = { x: 538, y: 96, w: 640, depth: 10 }
+const SIGN = { x: 538, y: 56, w: 640, depth: 10 }
 const signEl = ref<HTMLElement>()
-const { style: signStyle, push: pushSign } = usePendulum(signEl)
+const { style: signStyle, push: pushSign } = usePendulum(signEl, { strength: 0.5 }) // chaines longues : pivot haut, angle plus faible
 function onSignClick(e: MouseEvent) {
   const r = signEl.value!.getBoundingClientRect()
   pushSign(e.clientX > r.left + r.width / 2 ? -1 : 1)
@@ -206,7 +206,7 @@ const glareStyle = computed(() => ({
     <div class="plane absolute" :style="signPlaneStyle">
       <h1 class="sign-anchor absolute" :style="signStyleBox">
         <span ref="signEl" class="sign" :style="signStyle" @click="onSignClick">
-          <img src="/accueil/enseigne.webp" :alt="title" width="720" height="702" class="sign-img" draggable="false">
+          <img src="/accueil/enseigne-chaines.webp" :alt="title" width="720" height="1302" class="sign-img" draggable="false">
           <!-- Eclairage de la salle sur l'enseigne seule (masque = forme de l'image) : sombre cote mur, chaud cote feu -->
           <span class="sign-light" aria-hidden="true" />
         </span>
@@ -268,27 +268,35 @@ const glareStyle = computed(() => ({
 .sign {
   position: relative;
   display: block;
-  /* Pivote depuis le haut des chaines (qui sortent par le haut de l'illustration) ; mouvement : usePendulum */
+  /* enseigne-chaines.webp : chaines rallongees de 600 px (720 de large) au-dessus de l'enseigne d'origine,
+     pour que leur bout reste hors champ (au-dessus de l'ecran ou sous le toit) meme quand elle se balance.
+     Pivote depuis le haut des chaines ; mouvement : usePendulum */
   transform-origin: 50% 0;
-  margin-top: -11%;
+  margin-top: calc(-11% - 600 / 720 * 100%);
   cursor: pointer;
   pointer-events: auto;
-  filter: drop-shadow(-3px 5px 16px rgb(0 0 0 / 0.35));
+  /* Ombre portee sur le mur, a l'oppose du feu (a droite) */
+  filter: drop-shadow(-10px 12px 14px rgb(15 6 2 / 0.5));
 }
 .sign-img {
   display: block;
   width: 100%;
   height: auto;
   user-select: none;
-  filter: brightness(0.82) saturate(0.85) sepia(0.18) contrast(1.04);
+  /* Rapproche le dessin net de l'enseigne du rendu peint de la salle : contraste et saturation adoucis,
+     teinte chaude, contour a peine flou */
+  filter: brightness(0.82) contrast(0.9) saturate(1.1) sepia(0.32) hue-rotate(-6deg) blur(0.4px);
 }
 .sign-light {
   position: absolute;
   inset: 0;
-  background: linear-gradient(100deg, rgb(20 10 5 / 0.4) 0%, rgb(20 10 5 / 0.1) 45%, rgb(255 150 60 / 0.18) 80%, rgb(255 170 80 / 0.28) 100%);
+  /* Eclairage de la salle : penombre en haut et a gauche, lueur du feu et des bougies a droite */
+  background:
+    linear-gradient(180deg, rgb(20 10 5 / 0.35) 0%, transparent 60%),
+    linear-gradient(100deg, rgb(20 10 5 / 0.45) 0%, rgb(20 10 5 / 0.12) 45%, rgb(255 150 60 / 0.25) 80%, rgb(255 170 80 / 0.38) 100%);
   mix-blend-mode: soft-light;
-  -webkit-mask: url('/accueil/enseigne.webp') center / 100% 100% no-repeat;
-  mask: url('/accueil/enseigne.webp') center / 100% 100% no-repeat;
+  -webkit-mask: url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat;
+  mask: url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat;
   pointer-events: none;
 }
 

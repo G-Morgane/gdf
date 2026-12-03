@@ -13,6 +13,8 @@ defineProps<{ title: string, raids?: NoticeRaid[] }>()
 const ART = { w: 4200, h: 1800 }
 // Zone toujours visible en paysage (composition 16:9) : tous les objets cliquables, l'enseigne et l'affiche
 const SAFE = { x: 500, w: 3200 }
+// Bord gauche de l'ours (loup x 494) avec une marge : quand il faut rogner les cotes, on rogne d'abord le bar a droite
+const KEEP_LEFT = 470
 
 interface SceneObject {
   id: string
@@ -103,7 +105,10 @@ function fitArt() {
   box.top = panning.value ? (H - box.height) / 2 : H - box.height + bottomCrop
   roofBand.value = panning.value ? 0 : Math.max(box.top, band)
   // Portrait : toute la hauteur, la scene deborde et se parcourt au doigt (depart sur la tablee)
-  box.left = panning.value ? 0 : (W - box.width) / 2
+  // Rognage lateral asymetrique : on centre, mais sans jamais couper a gauche de KEEP_LEFT (l'ours entier avant le bar)
+  const visible = W / scale
+  const artLeft = visible < ART.w ? Math.max(0, Math.min((ART.w - visible) / 2, KEEP_LEFT)) : (ART.w - visible) / 2
+  box.left = panning.value ? 0 : -artLeft * scale
   if (panning.value && !wasPanning) nextTick(() => { el.scrollLeft = 1800 * scale - W / 2 })
 }
 

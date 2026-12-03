@@ -1,5 +1,9 @@
 <script setup lang="ts">
-/** Detail d'un raid : tout se gere depuis la feuille de raid (places, composition, persos relies). */
+/**
+ * Detail d'un raid : la feuille de raid en plein ecran devant la taverne, sans interface de site.
+ * Tout se gere depuis la feuille (places, composition, persos relies) ; un clic en dehors ramene a la taverne.
+ */
+definePageMeta({ layout: false })
 const route = useRoute()
 const id = String(route.params.id)
 const { data, refresh } = await useFetch(`/api/raids/${id}`)
@@ -125,7 +129,7 @@ const link = (signupId: string, characterId: number | null) => run(async () => {
 </script>
 
 <template>
-  <div v-if="data">
+  <TavernScene v-if="data" class="raid-scene">
     <RaidSheet
       :title="data.raid.title" :start-at="data.raid.startAt" :leader-name="data.raid.leaderName" :discord-url="data.discordUrl"
       :groups="shownGroups" :raid-size="data.sheet.raidSize"
@@ -134,5 +138,11 @@ const link = (signupId: string, characterId: number | null) => run(async () => {
       :can-manage="!!me?.isOfficer" :busy="busy" :character-items="characterItems"
       @update:raid-size="saveSize" @validate="validate" @recompute="recompute" @cancel-preview="cancel" @link="link" @move="move"
     />
-  </div>
+  </TavernScene>
 </template>
+
+<style scoped>
+/* Le cadre en bois reste en place, la feuille defile a l'interieur quand le raid est long */
+.raid-scene :deep(.sheet-frame) { display: flex; flex-direction: column; min-height: 0; max-height: 100%; }
+.raid-scene :deep(.sheet) { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgb(106 68 38 / 0.5) transparent; }
+</style>

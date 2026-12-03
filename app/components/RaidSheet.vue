@@ -149,7 +149,8 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
       <header class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <h1 class="sheet-title">{{ title }}</h1>
         <span class="sheet-date">{{ date }}<template v-if="leaderName">, mené par {{ leaderName }}</template></span>
-        <a v-if="discordUrl" :href="discordUrl" target="_blank" rel="noopener" class="sheet-discord ml-auto">
+        <NuxtLink to="/raids" class="sheet-all ml-auto"><UIcon name="i-lucide-scroll-text" class="size-4" /> Tous les raids</NuxtLink>
+        <a v-if="discordUrl" :href="discordUrl" target="_blank" rel="noopener" class="sheet-discord">
           Ouvrir sur Discord <UIcon name="i-lucide-arrow-up-right" class="size-4" />
         </a>
       </header>
@@ -309,6 +310,18 @@ const SOURCE_NOTE = { saved: 'Composition validée par les officiers', auto: 'Pr
   font-size: 1.15rem;
   font-weight: 600;
 }
+.sheet-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgb(106 68 38 / 0.45);
+  border-radius: 0.375rem;
+  font-family: 'Alegreya', Georgia, serif;
+  font-weight: 700;
+  background: rgb(120 80 40 / 0.1);
+}
+.sheet-all:hover { background: rgb(120 80 40 / 0.2); }
 .sheet-discord {
   display: inline-flex;
   align-items: center;

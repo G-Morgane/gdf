@@ -275,8 +275,8 @@ const glareStyle = computed(() => ({
   margin-top: calc(-11% - 600 / 720 * 100%);
   cursor: pointer;
   pointer-events: auto;
-  /* Ombre portee sur le mur, a l'oppose du feu (a droite) */
-  filter: drop-shadow(-10px 12px 14px rgb(15 6 2 / 0.5));
+  /* Ombre portee sur le mur, a l'oppose de la lumiere (en bas a droite) : vers le haut a gauche */
+  filter: drop-shadow(-3px -3px 6px rgb(15 6 2 / 0.22));
 }
 .sign-img {
   display: block;
@@ -285,15 +285,13 @@ const glareStyle = computed(() => ({
   user-select: none;
   /* Rapproche le dessin net de l'enseigne du rendu peint de la salle : contraste et saturation adoucis,
      teinte chaude, contour a peine flou */
-  filter: brightness(0.82) contrast(0.9) saturate(1.1) sepia(0.32) hue-rotate(-6deg) blur(0.4px);
+  filter: brightness(0.68) contrast(0.88) saturate(1.05) sepia(0.32) hue-rotate(-6deg) blur(0.4px);
 }
 .sign-light {
   position: absolute;
   inset: 0;
-  /* Eclairage de la salle : penombre en haut et a gauche, lueur du feu et des bougies a droite */
-  background:
-    linear-gradient(180deg, rgb(20 10 5 / 0.35) 0%, transparent 60%),
-    linear-gradient(100deg, rgb(20 10 5 / 0.45) 0%, rgb(20 10 5 / 0.12) 45%, rgb(255 150 60 / 0.25) 80%, rgb(255 170 80 / 0.38) 100%);
+  /* Eclairage de la salle : la lueur du feu et des bougies vient d'en bas a droite, penombre en haut a gauche */
+  background: radial-gradient(130% 120% at 105% 105%, rgb(255 165 75 / 0.42) 0%, rgb(255 140 60 / 0.15) 40%, rgb(20 10 5 / 0.2) 70%, rgb(20 10 5 / 0.5) 100%);
   mix-blend-mode: soft-light;
   -webkit-mask: url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat;
   mask: url('/accueil/enseigne-chaines.webp') center / 100% 100% no-repeat;

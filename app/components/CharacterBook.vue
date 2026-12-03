@@ -35,6 +35,8 @@ const props = defineProps<{
   /** Provenance des objets portes, par id d'objet du jeu */
   sources?: Record<number, string>
   bindings?: Record<number, string>
+  /** Place de chaque objet porte dans le guide de la spe, par case */
+  ranks?: Record<string, { level: 'bis' | 'near' | 'meh' | 'bad', label: string }>
   /** Profil de raid, modifiable sous le nom : spe (choisit la liste BiS Wowhead) et main ou reroll */
   specName?: string | null
   isMain?: boolean
@@ -249,7 +251,7 @@ const chart = computed(() => {
           :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
           :color="qualityColor(bySlot[slot])" :tooltip-side="col.side"
           :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
-          :source="sources?.[bySlot[slot]?.itemId ?? 0]" :binding="bindings?.[bySlot[slot]?.itemId ?? 0]"
+          :source="sources?.[bySlot[slot]?.itemId ?? 0]" :binding="bindings?.[bySlot[slot]?.itemId ?? 0]" :rank="ranks?.[slot]"
         />
       </div>
     </template>
@@ -258,7 +260,7 @@ const chart = computed(() => {
         :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
         :color="qualityColor(bySlot[slot])" tooltip-side="top"
         :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
-        :source="sources?.[bySlot[slot]?.itemId ?? 0]" :binding="bindings?.[bySlot[slot]?.itemId ?? 0]"
+        :source="sources?.[bySlot[slot]?.itemId ?? 0]" :binding="bindings?.[bySlot[slot]?.itemId ?? 0]" :rank="ranks?.[slot]"
       />
     </div>
     <p v-if="!equipment.length" class="absolute book-empty" :style="at(262, 780, 396)">Pas d'équipement importé.</p>

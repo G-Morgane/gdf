@@ -9,6 +9,8 @@ const props = defineProps<{
   source?: string | null
   /** « Lié quand ramassé »... (fiche Wowhead) ; sans info, la ligne n'est pas affichee */
   binding?: string | null
+  /** Place de l'objet dans le guide de la spe (BiS, proche, a remplacer) */
+  rank?: { level: 'bis' | 'near' | 'meh' | 'bad', label: string } | null
   itemId?: number | null
   header?: string
   headerTone?: 'neutral' | 'gold' | 'green'
@@ -18,6 +20,7 @@ const props = defineProps<{
   /** Stats de l'objet porte : affiche l'ecart facon jeu (« Si vous remplacez cet objet ») */
   compareTo?: ItemStats | null
 }>()
+const RANK_TEXT = { bis: 'text-[#3fd46b]', near: 'text-[#5aa9ff]', meh: 'text-[#f0973a]', bad: 'text-[#ff5a45]' }
 const QUALITY_LABELS = ['Médiocre', 'Commun', 'Inhabituel', 'Rare', 'Épique', 'Légendaire']
 const lines = computed(() => statLines(props.stats))
 const base = computed(() => lines.value.filter(l => 'primary' in l && l.primary))
@@ -41,6 +44,7 @@ const diff = computed(() => props.compareTo !== undefined && props.stats ? statD
         <p class="text-neutral-400">Si vous remplacez cet objet :</p>
         <p v-for="d in diff" :key="d.key" :class="d.value > 0 ? 'text-[#1eff00]' : 'text-red-400'">{{ formatStat(d.key, d.value, true) }}</p>
       </div>
+      <p v-if="rank" class="mt-1 font-semibold" :class="RANK_TEXT[rank.level]">{{ rank.label }}</p>
       <p v-if="source" class="mt-1 text-gold-300">Provenance : {{ source }}</p>
       <p v-if="note" class="mt-1 text-neutral-400">{{ note }}</p>
       <a

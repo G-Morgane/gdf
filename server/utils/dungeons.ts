@@ -91,6 +91,32 @@ export function upgradesFor(equipment: EquipmentItem[], rows: SpecBisRow[], phys
   return out.sort((a, b) => b.value - a.value || a.position - b.position)
 }
 
+export type GearLevel = 'bis' | 'near' | 'meh' | 'bad'
+export interface GearRank { level: GearLevel, label: string }
+
+/** Listes du guide ou chercher l'objet d'une case du personnage. */
+const LISTS_OF: Record<string, string[]> = { FINGER_1: ['FINGER'], FINGER_2: ['FINGER'], TRINKET_1: ['TRINKET'], TRINKET_2: ['TRINKET'], MAIN_HAND: ['MAIN_HAND', 'TWO_HAND'] }
+
+/**
+ * Place de chaque objet porte dans le guide de sa spe : BiS, presque BiS (Great), loin dans la liste (Good, Option)
+ * ou absent du guide. Les cases sans liste dans le guide (chemise, tabard...) ne sont pas notees.
+ */
+export function gearRanks(equipment: EquipmentItem[], rows: SpecBisRow[]): Record<string, GearRank> {
+  const bySlot: Record<string, SpecBisRow[]> = {}
+  for (const r of rows) (bySlot[r.slot] ??= []).push(r)
+  const out: Record<string, GearRank> = {}
+  for (const e of equipment) {
+    const lists = (LISTS_OF[e.slot] ?? [e.slot]).filter(l => bySlot[l]?.length)
+    if (!lists.length) continue
+    const row = lists.flatMap(l => bySlot[l]!).filter(r => isWorn(r, e)).sort((a, b) => rankWeight(b.rankLabel) - rankWeight(a.rankLabel))[0]
+    if (!row) out[e.slot] = { level: 'bad', label: 'Absent du guide de la spé' }
+    else if (/bis/i.test(row.rankLabel)) out[e.slot] = { level: 'bis', label: 'BiS du guide' }
+    else if (/great/i.test(row.rankLabel)) out[e.slot] = { level: 'near', label: 'Presque BiS' }
+    else out[e.slot] = { level: 'meh', label: 'Loin dans la liste du guide' }
+  }
+  return out
+}
+
 /**
  * Donjons classes par interet : pour chaque emplacement on ne compte que la meilleure amelioration
  * qu'offre le donjon (un seul objet par case suffit), puis on additionne.

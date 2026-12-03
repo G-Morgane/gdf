@@ -33,12 +33,16 @@ const props = defineProps<{
   /** Provenance de l'objet porte (boss et zone, artisanat...) */
   source?: string | null
   binding?: string | null
+  /** Place de l'objet porte dans le guide de la spe */
+  rank?: { level: 'bis' | 'near' | 'meh' | 'bad', label: string } | null
 }>()
 const emit = defineEmits<{ click: [] }>()
 
 const imageFailed = ref(false)
 watch(() => props.image, () => { imageFailed.value = false })
 
+/** Icone de la place dans le guide : vert BiS, bleu presque, orange loin, rouge absent */
+const RANK_ICONS = { bis: 'i-lucide-check', near: 'i-lucide-chevrons-up', meh: 'i-lucide-minus', bad: 'i-lucide-x' }
 const hasTooltip =computed(() => !!props.item || !!props.compare?.length)
 const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité ${b.rank}`
 </script>
@@ -53,8 +57,9 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
       <img v-if="item && image && !imageFailed" :src="image" alt="" class="slot-image" loading="lazy" draggable="false" @error="imageFailed = true">
       <UIcon v-else :name="icon" class="size-7" :style="{ color: item ? color : undefined }" :class="!item && 'text-neutral-700'" />
       <span v-if="item?.itemLevel" class="absolute bottom-0 right-0.5 text-[10px] font-bold tabular-nums text-white drop-shadow-[0_1px_1px_#000]">{{ item.itemLevel }}</span>
-      <span v-if="bisState === 'pending'" class="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full border border-gold-500 bg-black text-[9px] text-gold-300" title="BiS à obtenir">★</span>
-      <span v-else-if="bisState === 'done'" class="absolute -left-1 -top-1 flex size-4 items-center justify-center rounded-full border border-green-600 bg-black text-[9px] text-green-400" title="BiS porté">✓</span>
+      <span v-if="item && rank" class="gear-rank" :class="`gear-rank-${rank.level}`" :title="rank.label"><UIcon :name="RANK_ICONS[rank.level]" /></span>
+      <span v-if="bisState === 'pending'" class="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full border border-gold-500 bg-black text-[9px] text-gold-300" title="BiS à obtenir">★</span>
+      <span v-else-if="bisState === 'done'" class="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full border border-green-600 bg-black text-[9px] text-green-400" title="BiS porté">✓</span>
     </div>
 
     <div
@@ -68,7 +73,7 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
     >
       <ItemTooltip
         :name="item?.name" :item-level="item?.itemLevel" :quality="item?.quality" :slot-label="slotLabel" :enchant="item?.enchant"
-        :item-id="item?.itemId || null" :stats="item?.stats" :source="source" :binding="binding" :header="compare?.length ? 'Équipé actuellement' : undefined"
+        :item-id="item?.itemId || null" :stats="item?.stats" :source="source" :binding="binding" :rank="rank" :header="compare?.length ? 'Équipé actuellement' : undefined"
       />
       <ItemTooltip
         v-for="b in compare" :key="b.id"
@@ -106,4 +111,24 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
   outline: 1px dashed var(--color-gold-600);
   outline-offset: 2px;
 }
+.gear-rank {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 1.5px solid #120c06;
+  color: #fff;
+  font-size: 11px;
+  box-shadow: 0 0 3px rgb(0 0 0 / 0.8);
+}
+.gear-rank :deep(svg), .gear-rank > span { stroke-width: 3.5; }
+.gear-rank-bis { background: #2fae55; }
+.gear-rank-near { background: #2f7fe0; }
+.gear-rank-meh { background: #e5822a; }
+.gear-rank-bad { background: #d23a2a; }
 </style>

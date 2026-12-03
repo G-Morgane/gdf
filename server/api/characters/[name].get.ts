@@ -150,5 +150,9 @@ export default defineEventHandler(async (event) => {
     for (const c of catalog) if (c.wowItemId && !equipmentSources[c.wowItemId]) { const t = tidySource(c.source); if (t) equipmentSources[c.wowItemId] = t }
   }
 
-  return { canEdit, equipmentSources, equipmentBindings, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
+  // Place des objets portes dans le guide Wowhead de la spe (BiS, proche, a remplacer)
+  const spec = wowheadSpec(character.className, character.specName)
+  const gear = spec ? gearRanks(character.equipment, (await loadSpecBis(spec.key))[spec.key] ?? []) : {}
+
+  return { canEdit, gearRanks: gear, equipmentSources, equipmentBindings, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
 })

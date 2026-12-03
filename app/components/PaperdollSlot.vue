@@ -92,7 +92,7 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
   border-radius: 2px;
   object-fit: cover;
   user-select: none;
-  /* Rendu « gouache » : filtre SVG defini dans Paperdoll.vue, puis teintes mates et un peu plus chaudes */
+  /* Rendu « gouache » : filtre SVG defini dans GouacheFilter.vue (app.vue), puis teintes mates et un peu plus chaudes */
   filter: url(#gouache) saturate(1.15) contrast(0.92) brightness(1.04) sepia(0.08);
 }
 .slot-empty {

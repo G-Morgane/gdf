@@ -153,7 +153,14 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 
     <!-- Apercu : equipement, metiers, resultats -->
     <div v-show="tab === 'apercu'" class="space-y-4">
-      <div class="grid gap-4 xl:grid-cols-5">
+      <!-- Grand ecran : meuble peint de la classe -->
+      <CharacterBoard
+        class="hidden xl:block"
+        :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
+        :professions="data.professions" :performances="perfs" :last-raid-rank="data.lastRaidRank" :snapshots="data.snapshots"
+      />
+      <!-- Sinon : fenetre de personnage et cartes -->
+      <div class="grid gap-4 xl:hidden">
         <UCard class="xl:col-span-3" :ui="{ body: 'p-0 sm:p-0' }">
           <template #header>
             <div class="flex items-baseline justify-between gap-3">
@@ -215,6 +222,22 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         </div>
       </div>
 
+      <!-- Grand ecran : le parchemin ne montre que le dernier raid, l'historique complet vient ici -->
+      <UCard v-if="perfs.length > 1" class="hidden xl:block">
+        <template #header><span>Historique des raids</span></template>
+        <table class="w-full text-sm">
+          <thead class="text-left"><tr><th class="py-1">Raid</th><th class="text-right">Parse</th><th class="text-right">Meilleur</th><th class="text-right">Morts</th></tr></thead>
+          <tbody>
+            <tr v-for="p in perfs" :key="p.reportCode" class="border-t border-default">
+              <td class="py-1"><NuxtLink :to="`/logs/${p.reportCode}`" class="hover:underline">{{ p.title }}</NuxtLink><span class="ml-2 text-xs text-neutral-500">{{ formatDate(p.startAt) }}</span></td>
+              <td class="text-right"><ParseBadge :value="p.avgParse" /></td>
+              <td class="text-right"><ParseBadge :value="p.bestParse" /></td>
+              <td class="text-right tabular-nums">{{ p.deaths }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </UCard>
+
       <UCard v-if="Object.keys(byProfession).length">
         <template #header><span>Recettes connues</span></template>
         <div class="grid gap-4 md:grid-cols-2">
@@ -227,7 +250,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
         </div>
       </UCard>
 
-      <UCard v-if="data.snapshots.length > 1">
+      <UCard v-if="data.snapshots.length > 1" :class="data.snapshots.length <= 3 && 'xl:hidden'">
         <template #header><span>Évolution</span></template>
         <table class="w-full text-sm">
           <thead><tr class="text-left"><th>Date</th><th>Niveau</th><th>iLvl</th><th>Source</th></tr></thead>

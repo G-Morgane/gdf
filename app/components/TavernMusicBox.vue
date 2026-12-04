@@ -2,7 +2,7 @@
 /**
  * Machine a musique posee sur le comptoir de la taverne (HomeHero) : calque peint machine.webp (473 x 560, detoure).
  * La lanterne vacille en permanence comme les bougies du lustre.
- * `playing` : la machine bat doucement la mesure (78 bpm, cf. useTavernMusic), la lanterne s'aviver
+ * `playing` : la machine bat doucement la mesure (78 bpm, tempo lofi typique), la lanterne s'avive
  * et des notes s'echappent du pavillon.
  */
 defineProps<{ playing: boolean }>()
@@ -19,6 +19,8 @@ const NOTES = [
 <template>
   <span class="music-box" :class="{ 'is-playing': playing }" aria-hidden="true">
     <img src="/accueil/taverne/machine.webp" alt="" width="473" height="560" draggable="false" class="machine select-none">
+    <!-- Eclairage de la salle sur la seule forme de la machine (comme l'enseigne) : chaud cote feu, penombre a droite -->
+    <span class="machine-light" />
     <!-- Lueur de la lanterne suspendue a gauche -->
     <span class="lantern-glow" />
     <template v-if="playing">
@@ -42,12 +44,27 @@ const NOTES = [
   width: 100%;
   height: 100%;
   transform-origin: 50% 100%;
-  /* Ramene l'image, eclairee de face, dans la penombre chaude de la salle ; ombre portee sur le comptoir */
-  filter: brightness(0.8) contrast(0.95) saturate(1.05) drop-shadow(0 6px 6px rgb(20 8 3 / 0.55));
-  transition: filter 0.25s;
+  /* Ramene l'image, eclairee de face, dans la penombre chaude de la salle : un peu assombrie et rechauffee
+     (sepia puis saturation : le laiton rejoint le dore des chopes ; desature, il tirait vers le gris),
+     contour adouci comme la peinture autour,
+     ombre portee sur le comptoir */
+  filter: brightness(0.86) contrast(0.95) sepia(0.3) saturate(1.45) hue-rotate(-6deg) blur(0.35px) drop-shadow(0 6px 6px rgb(20 8 3 / 0.55));
 }
-/* Bat la mesure : un petit tassement par temps (78 bpm) */
-.is-playing .machine { animation: beat calc(60s / 78) ease-in-out infinite; }
+.machine-light {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+  /* Lumiere du feu et de la lanterne a gauche, penombre vers la droite et le haut du pavillon */
+  background:
+    radial-gradient(90% 80% at 0% 55%, rgb(255 165 75 / 0.5) 0%, rgb(255 140 60 / 0.18) 45%, transparent 75%),
+    linear-gradient(100deg, transparent 45%, rgb(25 10 4 / 0.45) 100%);
+  mix-blend-mode: soft-light;
+  -webkit-mask: url('/accueil/taverne/machine.webp') center / 100% 100% no-repeat;
+  mask: url('/accueil/taverne/machine.webp') center / 100% 100% no-repeat;
+  pointer-events: none;
+}
+/* Bat la mesure : un petit tassement par temps (78 bpm, tempo lofi typique ; pas cale sur le morceau) */
+.is-playing .machine, .is-playing .machine-light { animation: beat calc(60s / 78) ease-in-out infinite; }
 .lantern-glow {
   position: absolute;
   left: 10.6%;
@@ -89,7 +106,7 @@ const NOTES = [
   100% { opacity: 0; transform: translate(2.5em, -4em) rotate(12deg); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .is-playing .machine, .lantern-glow { animation: none; }
+  .is-playing .machine, .is-playing .machine-light, .lantern-glow { animation: none; }
   .note { animation-duration: 6s; }
 }
 </style>

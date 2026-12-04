@@ -186,7 +186,7 @@ const glareStyle = computed(() => ({
   >
     <!-- Fond peint (mur sombre) : comble les bandes quand la fenetre est moins large que l'illustration -->
     <div class="backdrop" aria-hidden="true" />
-    <div v-for="p in PLANES" :key="p.id" class="plane absolute" :style="planeStyle(p)">
+    <div v-for="p in PLANES" :key="p.id" class="plane absolute" :class="`is-plane-${p.id}`" :style="planeStyle(p)">
       <img v-if="p.full" :src="p.full" alt="" draggable="false" class="absolute inset-0 h-full w-full select-none">
       <!-- Feu de la cheminee et bougies du lustre, sur le fond (derriere la tablee) -->
       <template v-if="p.fire">
@@ -214,11 +214,19 @@ const glareStyle = computed(() => ({
       <button
         v-if="p.id === 'comptoir'" type="button" class="hotspot is-music-box absolute"
         :style="objectStyle(MUSIC_BOX)" :aria-pressed="music.playing.value"
-        :aria-label="music.playing.value ? 'Couper la musique' : 'Lancer la musique'"
+        :aria-label="music.playing.value ? `Couper la musique (${music.title.value})` : 'Lancer la musique'"
         @click="music.toggle()"
       >
         <TavernMusicBox :playing="music.playing.value" />
-        <span class="hotspot-label">{{ music.playing.value ? 'Couper la musique' : 'La musique' }}</span>
+        <span class="hotspot-label">{{ music.playing.value ? `♪ ${music.title.value}` : 'La musique' }}</span>
+      </button>
+      <!-- Pendant la lecture : etiquette sur le devant du comptoir pour passer au morceau suivant -->
+      <button
+        v-if="p.id === 'comptoir' && music.playing.value" type="button" class="next-track absolute"
+        :style="{ left: pct(MUSIC_BOX.x + MUSIC_BOX.w / 2, ART.w), top: pct(MUSIC_BOX.y + MUSIC_BOX.h + 24, ART.h) }"
+        :title="`Morceau suivant (${music.trackCount} morceaux)`" @click="music.next()"
+      >
+        Morceau suivant ▸▸
       </button>
     </div>
     <!-- Affiche du prochain raid, au mur entre la carte et le tonneau -->
@@ -266,6 +274,10 @@ const glareStyle = computed(() => ({
   pointer-events: none;
 }
 .is-active .plane { transition: transform 0.12s linear; }
+/* Comptoir au premier plan, par-dessus l'affiche du raid (le pavillon de la machine a musique la chevauche) ;
+   le toit et le reflet restent au-dessus de tout */
+.is-plane-comptoir { z-index: 1; }
+.roof, .glare { z-index: 2; }
 .glare { transition: opacity 0.4s; }
 .decor { pointer-events: none; }
 .backdrop {
@@ -359,11 +371,31 @@ const glareStyle = computed(() => ({
 .hotspot:hover img, .hotspot:focus-visible img {
   filter: drop-shadow(0 0 8px rgb(255 180 100 / 0.45));
 }
-/* Machine a musique : bouton sans habillage, meme halo par-dessus son rendu assombri (cf. TavernMusicBox) */
+/* Machine a musique : bouton sans habillage ; meme halo, pose sur son conteneur pour garder son rendu (cf. TavernMusicBox) */
 .is-music-box { padding: 0; border: 0; background: none; font: inherit; }
-.is-music-box:hover :deep(.machine), .is-music-box:focus-visible :deep(.machine) {
-  filter: brightness(0.8) contrast(0.95) saturate(1.05) drop-shadow(0 6px 6px rgb(20 8 3 / 0.55)) drop-shadow(0 0 8px rgb(255 180 100 / 0.45));
+.is-music-box :deep(.music-box) { transition: filter 0.25s; }
+.is-music-box:hover :deep(.music-box), .is-music-box:focus-visible :deep(.music-box) {
+  filter: drop-shadow(0 0 8px rgb(255 180 100 / 0.45));
 }
+/* Morceau suivant : petite etiquette en parchemin posee sur le devant du comptoir, sous la machine */
+.next-track {
+  translate: -50% 0;
+  padding: 0.1rem 0.6rem 0.15rem;
+  white-space: nowrap;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: clamp(0.7rem, 0.85vw, 0.95rem);
+  font-weight: 700;
+  color: #3a2212;
+  background: linear-gradient(#e6d1a6, #d2b47c);
+  border: 1px solid #8a5a2b;
+  border-radius: 3px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
+  filter: brightness(0.85);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: filter 0.2s;
+}
+.next-track:hover, .next-track:focus-visible { filter: brightness(1) drop-shadow(0 0 6px rgb(255 180 100 / 0.5)); outline: none; }
 .hotspot-label {
   position: absolute;
   left: 50%;

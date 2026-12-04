@@ -161,6 +161,7 @@ function savedVariablesFiles(forever: string): string[] {
 }
 
 function syncLoop(once: boolean) {
+  mkdirSync(DATA, { recursive: true })
   let forever: string | null = null
   try { forever = JSON.parse(readFileSync(CONFIG, 'utf8')).forever } catch {}
   forever ??= findForever()

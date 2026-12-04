@@ -46,6 +46,11 @@ const PLANES: Plane[] = [
 const CANDLES = [{ x: 1345, y: 429 }, { x: 1468, y: 408 }, { x: 1638, y: 410 }, { x: 1801, y: 419 }, { x: 1895, y: 438 }]
 // Bougie posee sur la table des personnages (px de l'illustration) : flamme qui vacille et lueur sur la tablee
 const TABLE_CANDLE = { x: 2013, y: 1128 }
+// Gramophone pose sur le comptoir, sur le torchon a gauche des chopes (px de l'illustration) : toujours visible,
+// le cote droit du bar etant le premier rogne. Cliquer lance ou coupe la musique de taverne (useTavernMusic).
+// Dessin 320 x 380 agrandi x 1,35 : socle centre sur x 2663, pose a y 1304 (devant du plateau)
+const GRAMOPHONE = { id: 'gramophone', src: '', x: 2380, y: 791, w: 432, h: 513 }
+const music = useTavernMusic()
 // Braises : position de depart (en % du foyer), duree et decalage, choisis a la main pour un rendu irregulier
 const EMBERS = [
   { left: 30, delay: 0, duration: 3.2 }, { left: 55, delay: 1.1, duration: 2.6 }, { left: 70, delay: 2.3, duration: 3.6 },
@@ -203,6 +208,15 @@ const glareStyle = computed(() => ({
         <span class="table-glow" :style="{ left: pct(TABLE_CANDLE.x, ART.w), top: pct(TABLE_CANDLE.y, ART.h) }" aria-hidden="true" />
         <span class="table-flame" :style="{ left: pct(TABLE_CANDLE.x, ART.w), top: pct(TABLE_CANDLE.y, ART.h) }" aria-hidden="true" />
       </template>
+      <button
+        v-if="p.id === 'comptoir'" type="button" class="hotspot is-gramophone absolute"
+        :style="objectStyle(GRAMOPHONE)" :aria-pressed="music.playing.value"
+        :aria-label="music.playing.value ? 'Couper la musique' : 'Lancer la musique'"
+        @click="music.toggle()"
+      >
+        <TavernGramophone :playing="music.playing.value" />
+        <span class="hotspot-label">{{ music.playing.value ? 'Couper la musique' : 'La musique' }}</span>
+      </button>
     </div>
     <!-- Affiche du prochain raid, au mur entre la carte et le tonneau -->
     <div v-if="raids" class="plane absolute" :style="noticePlaneStyle">
@@ -342,6 +356,13 @@ const glareStyle = computed(() => ({
 .hotspot:hover img, .hotspot:focus-visible img {
   filter: drop-shadow(0 0 8px rgb(255 180 100 / 0.45));
 }
+/* Gramophone : bouton sans habillage, meme halo par-dessus son rendu peint (cf. TavernGramophone) */
+.is-gramophone { padding: 0; border: 0; background: none; font: inherit; }
+.is-gramophone:hover :deep(.gramophone), .is-gramophone:focus-visible :deep(.gramophone) {
+  filter: brightness(0.82) saturate(1.25) contrast(0.92) blur(0.35px) drop-shadow(0 0 8px rgb(255 180 100 / 0.45));
+}
+/* Etiquette au-dessus du pavillon (a gauche), pas au-dessus du socle */
+.is-gramophone .hotspot-label { left: 25%; }
 .hotspot-label {
   position: absolute;
   left: 50%;

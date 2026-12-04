@@ -33,9 +33,9 @@ const PLANES: Plane[] = [
       // Carte decoupee du fond (meme image), pour pouvoir l'eclairer seule
       { id: 'carte', src: '/accueil/taverne/carte.webp', x: 2248, y: 548, w: 390, h: 300, to: '/donjons', label: 'Les donjons' },
       { id: 'metiers', src: '/accueil/taverne/metiers.webp', x: 567, y: 757, w: 468, h: 514, to: '/professions', label: 'Les métiers' },
-      // Panoplie d'armes sur le pan de mur entre la cheminee et le pilier ; le bas passe derriere la tablee.
-      // Image provisoire (SVG) : a remplacer par un calque peint panoplie.webp de 270 x 330 px, fond transparent.
-      { id: 'panoplie', src: '/accueil/taverne/panoplie.svg', x: 1790, y: 600, w: 270, h: 330, to: '/classes', label: 'Les classes' }
+      // Panoplie des classes : plaque suspendue sur le pan de mur entre la cheminee et le pilier, le bas cache derriere le nain (plan de la tablee).
+      // Calque peint panoplie.webp (870 x 1190, fond transparent), tons ramenes a la lumiere de la salle (.is-panoplie).
+      { id: 'panoplie', src: '/accueil/taverne/panoplie.webp', x: 1785, y: 560, w: 290, h: 396, to: '/classes', label: 'Les classes' }
     ]
   },
   {
@@ -203,6 +203,8 @@ const glareStyle = computed(() => ({
       <template v-for="o in p.objects" :key="o.id">
         <NuxtLink v-if="o.to" :to="o.to" class="hotspot absolute" :class="`is-${o.id}`" :style="objectStyle(o)" :aria-label="o.label">
           <img :src="o.src" alt="" draggable="false" class="h-full w-full select-none">
+          <!-- Calque dessine a part : eclairage de la salle pose sur sa seule forme (comme l'enseigne) -->
+          <span v-if="o.id === 'panoplie'" class="panoplie-light" :style="{ '--src': `url('${o.src}')` }" aria-hidden="true" />
           <span class="hotspot-label">{{ o.label }}</span>
         </NuxtLink>
         <img v-else :src="o.src" alt="" draggable="false" class="decor absolute select-none" :class="`is-${o.id}`" :style="objectStyle(o)">
@@ -396,6 +398,25 @@ const glareStyle = computed(() => ({
   transition: filter 0.2s;
 }
 .next-track:hover, .next-track:focus-visible { filter: brightness(1) drop-shadow(0 0 6px rgb(255 180 100 / 0.5)); outline: none; }
+/* Plaque des classes : dessin deja chaud et mat, juste assombri a la lumiere de la salle, saturation a peine relevee
+   (plus, le bois vire au rouge), contraste adouci, contour a peine flou comme .sign-img.
+   Ombre portee sur le mur, en bas a droite (la lumiere vient du feu, en bas a gauche). */
+.is-panoplie img {
+  filter: brightness(0.66) contrast(0.9) saturate(1.05) blur(0.4px) drop-shadow(6px 10px 8px rgb(20 8 3 / 0.65));
+}
+.is-panoplie:hover img, .is-panoplie:focus-visible img {
+  filter: brightness(0.78) contrast(0.9) saturate(1.05) blur(0.4px) drop-shadow(6px 10px 8px rgb(20 8 3 / 0.65)) drop-shadow(0 0 8px rgb(255 180 100 / 0.45));
+}
+/* Eclairage de la salle sur l'etagere seule : lueur du feu en bas a gauche, penombre de la voute en haut a droite */
+.panoplie-light {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 110% at -5% 105%, rgb(255 160 70 / 0.45) 0%, rgb(255 135 55 / 0.15) 45%, rgb(20 10 5 / 0.3) 75%, rgb(20 10 5 / 0.6) 100%);
+  mix-blend-mode: soft-light;
+  -webkit-mask: var(--src) center / 100% 100% no-repeat;
+  mask: var(--src) center / 100% 100% no-repeat;
+  pointer-events: none;
+}
 .hotspot-label {
   position: absolute;
   left: 50%;

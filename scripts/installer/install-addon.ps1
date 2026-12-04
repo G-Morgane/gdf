@@ -1,6 +1,7 @@
 <#
-  Forever Guild Export : installe l'addon de la guilde dans WoW Forever et active l'envoi automatique au site.
-  Version script de l'installeur (meme role que l'exe), pour les PC ou Windows bloque les programmes non signes.
+  Forever Guild Export : installe l'addon de la guilde dans WoW Forever.
+  Version officier (jeton d'envoi embarque) : active aussi l'envoi automatique au site, pour toute la guilde.
+  Version membres (sans jeton) : l'addon seul, qui partage les infos du joueur avec la guilde en jeu.
 
   Utilisation : clic droit sur le fichier > Executer avec PowerShell.
     -Desinstaller : arrete et retire l'envoi automatique (l'addon reste installe)
@@ -213,7 +214,7 @@ function Start-SyncLoop {
 # ---------- Installation interactive ----------
 
 function Invoke-Install {
-  Write-Color "Forever Guild Export $AddonVersion — addon de la guilde et envoi automatique au site" Yellow
+  Write-Color "Forever Guild Export $AddonVersion — addon de la guilde$(if ($UploadToken) { ' et envoi automatique au site' })" Yellow
   Write-Host ''
   $forever = Find-Forever
   if (-not $forever) { $forever = Read-Forever }
@@ -227,10 +228,15 @@ function Invoke-Install {
   else { Write-Color "✔ Addon installé (version $AddonVersion)" Green }
   Write-Color $r.Target DarkGray
 
-  Install-Sync $forever
-  Write-Color "✔ Envoi automatique au site activé ($UploadUrl)" Green
-  Write-Color "Il démarre avec Windows, sans fenêtre, et envoie tes infos à chaque /reload ou déconnexion." DarkGray
-  Write-Color "Journal : $LogFile" DarkGray
+  if ($UploadToken) {
+    Install-Sync $forever
+    Write-Color "✔ Envoi automatique au site activé ($UploadUrl)" Green
+    Write-Color "Il démarre avec Windows, sans fenêtre, et envoie les infos de la guilde à chaque /reload ou déconnexion." DarkGray
+    Write-Color "Journal : $LogFile" DarkGray
+  } else {
+    # Version membres : l'addon partage les infos en jeu, un officier les envoie au site pour toute la guilde
+    Write-Color "L'addon partage tes infos (stuff, talents, métiers) avec la guilde en jeu : rien d'autre à installer." DarkGray
+  }
   Write-Host ''
   if (Get-Process -Name Wow -ErrorAction SilentlyContinue) {
     Write-Color "Le jeu est ouvert : relance-le complètement pour charger l'addon." Yellow
@@ -239,7 +245,9 @@ function Invoke-Install {
   }
 }
 
-if ($Sync -or $Once) {
+if (($Sync -or $Once) -and -not $UploadToken) {
+  Write-Host "Cette version installe seulement l'addon : l'envoi au site se fait depuis le poste d'un officier."
+} elseif ($Sync -or $Once) {
   Start-SyncLoop
 } else {
   try {

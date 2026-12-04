@@ -1,9 +1,10 @@
 /**
  * Exe Windows de la guilde, compile par scripts/installer/build.ts (addon et adresse du site embarques).
  *
- *  - Sans argument (double-clic) : trouve WoW Forever, installe ou met a jour l'addon ForeverGuildExport,
- *    puis installe l'envoi automatique : copie de l'exe dans %LOCALAPPDATA%\ForeverGuildExport, lance
- *    discretement a l'ouverture de session Windows (cle Run de l'utilisateur, sans fenetre).
+ *  - Sans argument (double-clic) : trouve WoW Forever, installe ou met a jour l'addon ForeverGuildExport.
+ *    Si un jeton d'envoi est embarque (pas dans la version membres, voir build.ts), installe aussi l'envoi
+ *    automatique : copie de l'exe dans %LOCALAPPDATA%\ForeverGuildExport, lance discretement a l'ouverture
+ *    de session Windows (cle Run de l'utilisateur, sans fenetre).
  *  - --sync : l'envoi automatique. Surveille le fichier de l'addon de chaque compte WoW et l'envoie au site
  *    des que le jeu le reecrit (/reload, deconnexion) ; nouvel essai toutes les 10 min en cas d'echec.
  *  - --once : un seul envoi des fichiers modifies, puis s'arrete (tests).
@@ -245,10 +246,15 @@ function main() {
   else say(`${c.green}✔ Addon installé${c.off} (version ${ADDON_VERSION})`)
   say(`${c.dim}${target}${c.off}`)
 
-  installSync(forever)
-  say(`${c.green}✔ Envoi automatique au site activé${c.off} ${c.dim}(${UPLOAD_URL})${c.off}`)
-  say(`${c.dim}Il démarre avec Windows, sans fenêtre, et envoie tes infos à chaque /reload ou déconnexion.${c.off}`)
-  say(`${c.dim}Journal : ${LOG}${c.off}`)
+  if (UPLOAD_TOKEN) {
+    installSync(forever)
+    say(`${c.green}✔ Envoi automatique au site activé${c.off} ${c.dim}(${UPLOAD_URL})${c.off}`)
+    say(`${c.dim}Il démarre avec Windows, sans fenêtre, et envoie tes infos à chaque /reload ou déconnexion.${c.off}`)
+    say(`${c.dim}Journal : ${LOG}${c.off}`)
+  } else {
+    // Version membres : l'addon partage les infos en jeu, un officier les envoie au site pour toute la guilde
+    say(`${c.dim}L'addon partage tes infos (stuff, talents, métiers) avec la guilde en jeu : rien d'autre à installer.${c.off}`)
+  }
   say()
   if (gameRunning()) say(`${c.gold}Le jeu est ouvert : relance-le complètement pour charger l'addon${before ? ' (ou /reload si seule une petite mise à jour)' : ''}.${c.off}`)
   else say('Lance le jeu : tout se fait tout seul, il n\'y a rien d\'autre à faire.')
@@ -262,7 +268,10 @@ function uninstall() {
 }
 
 const args = process.argv.slice(2)
-if (args.includes('--sync') || args.includes('--once')) {
+if ((args.includes('--sync') || args.includes('--once')) && !UPLOAD_TOKEN) {
+  say('Cette version installe seulement l\'addon : l\'envoi au site se fait depuis le poste d\'un officier.')
+  process.exit(1)
+} else if (args.includes('--sync') || args.includes('--once')) {
   await syncLoop(args.includes('--once'))
   if (args.includes('--once')) process.exit(0)
 } else {

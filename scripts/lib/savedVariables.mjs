@@ -69,7 +69,11 @@ export function parseLuaTable(src) {
 
 /** Contenu de ForeverGuildExportDB, ou null si le fichier ne le contient pas. */
 export function readSavedVariables(file) {
-  const src = readFileSync(file, 'utf8')
+  return parseSavedVariables(readFileSync(file, 'utf8'))
+}
+
+/** Meme chose a partir du texte du fichier (envoye tel quel par l'installeur PowerShell). */
+export function parseSavedVariables(src) {
   const m = src.match(/ForeverGuildExportDB\s*=\s*/)
   if (!m) return null
   const p = parseLuaTable(src.slice(m.index + m[0].length))

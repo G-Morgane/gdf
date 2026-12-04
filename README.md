@@ -79,7 +79,7 @@ server/tasks/   tâches cron Nitro (sync:raidhelper, sync:blizzard)
 server/utils/   clients API (raidhelper, blizzard, wcl, wclSync), optimiseur, analyse (consumables, gameplay), moteur de conseils (advice)
 server/db/      schéma Drizzle
 addon/          addon Lua
-scripts/        upload SavedVariables
+scripts/        upload SavedVariables, import des talents et sorts (`bun run classes:import`, Wowhead FR -> server/data/classData.json)
 ```
 
 ## À faire

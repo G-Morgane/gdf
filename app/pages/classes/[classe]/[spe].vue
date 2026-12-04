@@ -20,7 +20,9 @@ const { data: roster } = useFetch('/api/roster', { default: () => [] })
 
 const color = computed(() => CLASS_COLORS[page.value!.className] ?? '#6a4426')
 const otherSpecs = computed(() => GUIDE_CLASSES[page.value!.className]!.specs)
-const wowheadBis = computed(() => `https://www.wowhead.com/forever/guide/classes/${page.value!.classSlug}/${page.value!.specSlug}/${page.value!.className === 'DRUID' && page.value!.specSlug === 'feral' ? 'bis-gear-dps' : 'bis-gear'}`)
+const sources = computed(() => guideSources(page.value!.classSlug, page.value!.specSlug))
+// Arbres de talents et sorts de la classe (calculateur et rotations), les memes pour les trois spes
+const { data: classData } = useFetch<ClassData>(() => `/api/class-data/${page.value!.classSlug}`, { key: `class-data-${String(route.params.classe)}` })
 useHead({ title: () => `${page.value?.specName} · ${CLASS_LABELS[page.value?.className ?? '']}` })
 
 // Rubriques : filtre (dans l'adresse, ?r=macro) et regroupement dans l'ordre de RESOURCE_CATEGORIES
@@ -111,11 +113,26 @@ const pct = (a: number, b: number) => b ? Math.round(100 * a / b) : 0
           </button>
         </header>
 
-        <!-- Reperes fixes, en plus de ce qu'ajoutent les membres -->
+        <!-- Guides de reference (Wowhead, wowtbc.gg, Kami Labs), en plus de ce qu'ajoutent les membres -->
+        <div class="sp-subtitle"><UIcon name="i-game-icons-open-book" class="size-5 shrink-0 text-[#6b3424]" /><h2>Les guides de référence</h2><span class="sp-rule" /></div>
+        <div class="sp-sources">
+          <section v-for="src in sources" :key="src.site" class="sp-source">
+            <h3>{{ src.site }} <span class="sp-lang" :title="src.lang === 'FR' ? 'En français' : 'En anglais'">{{ src.lang }}</span></h3>
+            <ul>
+              <li v-for="l in src.links" :key="l.url">
+                <a :href="l.url" target="_blank" rel="noopener" :title="`Ouvre ${src.site} dans un nouvel onglet`">{{ l.label }}<UIcon name="i-lucide-external-link" class="size-3 opacity-60" /></a>
+              </li>
+            </ul>
+          </section>
+        </div>
         <p class="sp-fixed">
-          <a :href="wowheadBis" target="_blank" rel="noopener"><UIcon name="i-lucide-external-link" class="size-3.5" /> Liste BiS Wowhead</a>
           <NuxtLink to="/donjons"><UIcon name="i-game-icons-castle" class="size-3.5" /> Qui va dans quel donjon</NuxtLink>
         </p>
+
+        <SpecTalents :class-slug="page.classSlug" :spec-slug="page.specSlug" :class-name="page.className" :data="classData ?? null" />
+        <SpecRotations :class-slug="page.classSlug" :spec-slug="page.specSlug" :data="classData ?? null" />
+
+        <div class="sp-subtitle"><UIcon name="i-game-icons-scroll-unfurled" class="size-5 shrink-0 text-[#6b3424]" /><h2>Partagé par les membres</h2><span class="sp-rule" /></div>
 
         <!-- Formulaire d'ajout ou de modification -->
         <form v-if="formOpen" ref="formEl" class="sp-form" @submit.prevent="save">
@@ -169,7 +186,7 @@ const pct = (a: number, b: number) => b ? Math.round(100 * a / b) : 0
                 <UIcon v-if="r.pinned" name="i-game-icons-pin" class="mt-1 size-4 shrink-0 text-[#8b2a22]" title="Épinglé par un officier" />
                 <div class="min-w-0 flex-1">
                   <p class="sp-item-title">
-                    <a v-if="r.url" :href="r.url" target="_blank" rel="noopener nofollow">{{ r.title }}</a>
+                    <a v-if="r.url" :href="r.url" target="_blank" rel="noopener nofollow" :title="`Ouvre ${host(r.url)} dans un nouvel onglet`">{{ r.title }}</a>
                     <template v-else>{{ r.title }}</template>
                     <span v-if="r.url" class="sp-host">{{ host(r.url) }}</span>
                     <span v-if="r.specSlug === null" class="sp-badge">toutes les spés</span>
@@ -219,6 +236,10 @@ const pct = (a: number, b: number) => b ? Math.round(100 * a / b) : 0
 
 <style scoped>
 .spec-scene :deep(.scene-panel) { width: min(100%, 60rem); }
+</style>
+
+<!-- Styles sp-* non scopes : les blocs Talents et Rotations (SpecTalents, SpecRotations) reprennent boutons, champs et puces -->
+<style>
 .sp-crumbs { display: flex; align-items: center; gap: 0.3rem; font-size: 0.85rem; font-style: italic; color: #6a4426; }
 .sp-title { font-family: 'Almendra', 'Alegreya', Georgia, serif; font-size: clamp(1.8rem, 3.4vw, 2.6rem); font-weight: 700; line-height: 1; color: var(--ink); text-shadow: none; }
 .sp-tabs { display: flex; gap: 0.25rem; padding-bottom: 0.2rem; }
@@ -238,6 +259,13 @@ const pct = (a: number, b: number) => b ? Math.round(100 * a / b) : 0
 .sp-fixed { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.6rem; font-size: 0.85rem; font-weight: 700; color: #8b2a22; }
 .sp-fixed a { display: inline-flex; align-items: center; gap: 0.25rem; }
 .sp-fixed a:hover { text-decoration: underline; }
+/* Guides de reference : une colonne par site */
+.sp-sources { display: grid; gap: 0.6rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); margin-top: 0.4rem; }
+.sp-source h3 { display: flex; align-items: center; gap: 0.4rem; font-family: 'Alegreya', Georgia, serif; font-size: 1rem; font-weight: 800; color: #4a1f0e; }
+.sp-lang { padding: 0 0.3rem; border: 1px solid rgb(106 68 38 / 0.45); border-radius: 0.2rem; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.05em; color: #6a4426; }
+.sp-source ul { display: grid; gap: 0.1rem; margin-top: 0.15rem; }
+.sp-source a { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.9rem; font-weight: 700; color: #8b2a22; }
+.sp-source a:hover { text-decoration: underline; }
 .sp-note { font-size: 0.85rem; font-style: italic; color: #6a4426; }
 .sp-hint { margin-top: 1.5rem; text-align: center; font-family: 'Almendra', 'Alegreya', Georgia, serif; font-size: 1.15rem; color: #6a4426; }
 .sp-subtitle { display: flex; align-items: center; gap: 0.6rem; margin: 1.2rem 0 0.2rem; }

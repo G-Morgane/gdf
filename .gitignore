@@ -9,3 +9,4 @@ dist
 drizzle/meta
 scripts/installer/addon-files.gen.ts
 .vercel
+scripts/.cache/

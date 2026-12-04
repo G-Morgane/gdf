@@ -8,7 +8,9 @@ const router = useRouter()
 const panel = ref<HTMLElement | null>(null)
 
 function onSceneClick(e: MouseEvent) {
-  if (panel.value?.contains(e.target as Node)) return
+  const target = e.target as Node
+  // Un bouton du panneau qui disparait a son propre clic (v-if) n'est plus dans la page : ce n'est pas un clic dehors
+  if (!target.isConnected || panel.value?.contains(target)) return
   router.push('/')
 }
 function onKey(e: KeyboardEvent) {

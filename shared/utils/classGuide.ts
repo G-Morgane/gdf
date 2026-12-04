@@ -14,6 +14,73 @@ export const GUIDE_CLASSES: Record<string, { slug: string, specs: { slug: string
   DRUID: { slug: 'druid', specs: [{ slug: 'balance', name: 'Équilibre' }, { slug: 'feral', name: 'Farouche' }, { slug: 'restoration', name: 'Restauration' }] }
 }
 
+/**
+ * Guides de reference par spe : liens vers Wowhead, wowtbc.gg et Kami Labs (pages WoW: Forever), affiches en tete
+ * de chaque page classe x spe. Adresses verifiees a la main le 4 dec. 2026 ; on renvoie vers les sites, sans recopier
+ * leurs textes (ils restent a jour, et ce sont leurs contenus).
+ */
+type Role = 'dps' | 'tank' | 'healer'
+const ROLES: Record<string, Role> = {
+  'warrior/protection': 'tank', 'paladin/protection': 'tank',
+  'paladin/holy': 'healer', 'priest/discipline': 'healer', 'priest/holy': 'healer', 'shaman/restoration': 'healer', 'druid/restoration': 'healer'
+}
+// Pages « build » de Kami Labs (en francais) : slug de la spe, puis variantes hybrides rangees sous la spe la plus proche
+const KAMI_BUILDS: Record<string, [slug: string, label?: string][]> = {
+  'warrior/arms': [['guerrier-armes']], 'warrior/fury': [['guerrier-fureur']],
+  'warrior/protection': [['guerrier-protection'], ['guerrier-fureur-protection', 'Fureur-Protection']],
+  'paladin/holy': [['paladin-sacre'], ['paladin-sacre-protection', 'Sacré-Protection'], ['paladin-shockadin', 'Shockadin']],
+  'paladin/protection': [['paladin-protection']],
+  'paladin/retribution': [['paladin-vindicte'], ['paladin-vindicte-protection', 'Vindicte-Protection']],
+  'hunter/beast-mastery': [['chasseur-maitrise-des-betes']], 'hunter/marksmanship': [['chasseur-precision']], 'hunter/survival': [['chasseur-survie']],
+  'rogue/assassination': [['voleur-assassinat']], 'rogue/combat': [['voleur-combat']], 'rogue/subtlety': [['voleur-finesse']],
+  'priest/discipline': [['pretre-discipline']], 'priest/holy': [['pretre-sacre'], ['pretre-chatiment', 'Châtiment']],
+  'priest/shadow': [['pretre-ombre-shadow-magic']],
+  'shaman/elemental': [['chaman-elementaire'], ['chaman-elehance', 'Élé-Amélio']], 'shaman/enhancement': [['chaman-amelioration']],
+  'shaman/restoration': [['chaman-restauration']],
+  'mage/arcane': [['mage-arcane']], 'mage/fire': [['mage-feu']], 'mage/frost': [['mage-givre'], ['mage-givrefeu', 'Givrefeu']],
+  'warlock/affliction': [['demoniste-affliction']], 'warlock/demonology': [['demoniste-demonologie']], 'warlock/destruction': [['demoniste-destruction']],
+  'druid/balance': [['druide-equilibre']], 'druid/feral': [['druide-farouche'], ['druide-gardien', 'Gardien (tank)']], 'druid/restoration': [['druide-restauration']]
+}
+
+export interface GuideSource { site: string, lang: 'FR' | 'EN', links: { label: string, url: string }[] }
+
+/** Liens de reference d'une page classe x spe, par site. Le druide farouche a ses guides DPS et tank. */
+export function guideSources(classSlug: string, specSlug: string): GuideSource[] {
+  const key = `${classSlug}/${specSlug}`
+  const feral = key === 'druid/feral'
+  const wh = `https://www.wowhead.com/forever/guide/classes/${key}`
+  const whRoles: Role[] = feral ? ['dps', 'tank'] : [ROLES[key] ?? 'dps']
+  const tag = (r: Role) => feral ? (r === 'tank' ? ' (tank)' : ' (DPS)') : ''
+  const tbcSpecs = feral ? [['feral-dps-druid', ' (DPS)'], ['feral-tank-druid', ' (tank)']] : [[`${specSlug}-${classSlug}`, '']]
+  const tbc = 'https://wowtbc.gg/warcraftforever'
+  return [
+    {
+      site: 'Wowhead', lang: 'EN', links: [
+        ...whRoles.flatMap(r => [
+          { label: `Guide${tag(r)}`, url: `${wh}/overview-pve-${r}` },
+          { label: `Talents${tag(r)}`, url: `${wh}/talent-builds-pve-${r}` },
+          { label: `Rotation${tag(r)}`, url: `${wh}/rotation-cooldowns-pve-${r}` }
+        ]),
+        { label: 'Liste BiS', url: `${wh}/${feral ? 'bis-gear-dps' : 'bis-gear'}` }
+      ]
+    },
+    {
+      site: 'wowtbc.gg', lang: 'EN', links: [
+        ...tbcSpecs.map(([s, t]) => ({ label: `Guide et rotation${t}`, url: `${tbc}/class-guides/${s}/` })),
+        { label: 'Calculateur de talents', url: `${tbc}/talent-calculator/${classSlug}/` },
+        { label: 'Liste BiS', url: `${tbc}/bis-list/${tbcSpecs[0]![0]}/` }
+      ]
+    },
+    {
+      site: 'Kami Labs', lang: 'FR', links: [
+        ...(KAMI_BUILDS[key] ?? []).map(([s, label]) => ({ label: label ? `Build ${label}` : 'Build et talents', url: `https://kami-labs.fr/wow-forever/build-${s}-wow-forever/` })),
+        { label: 'Macros', url: 'https://kami-labs.fr/macros-wow-forever/' },
+        { label: 'Addons', url: 'https://kami-labs.fr/addons-wow-forever/' }
+      ]
+    }
+  ]
+}
+
 /** Encre de la couleur de classe sur parchemin ; pretre (blanc) et voleur (jaune) plus fonces pour rester lisibles. */
 export const classInk = (color: string, className: string) =>
   `color-mix(in srgb, ${color} ${className === 'PRIEST' || className === 'ROGUE' ? 28 : 55}%, #2a1206)`

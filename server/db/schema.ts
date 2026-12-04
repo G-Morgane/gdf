@@ -262,6 +262,45 @@ export const classResources = pgTable('class_resources', {
   updatedAt: timestamp('updated_at').notNull().defaultNow()
 }, t => [index('class_resources_class_spec').on(t.className, t.specSlug)])
 
+/**
+ * Builds de talents composes par les membres sur le calculateur interne (page classe x spe).
+ * points : rang par identifiant de talent (donnees server/data/classData.json), dans les trois arbres de la classe.
+ */
+export const talentBuilds = pgTable('talent_builds', {
+  id: serial('id').primaryKey(),
+  className: text('class_name').notNull(),
+  specSlug: text('spec_slug').notNull(),
+  title: text('title').notNull(),
+  kind: text('kind').notNull(), // BUILD_KINDS (shared/utils/talents.ts) : raid, donjon, leveling...
+  points: jsonb('points').$type<Record<string, number>>().notNull(),
+  notes: text('notes'),
+  featured: boolean('featured').notNull().default(false), // mis en avant par un officier
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow()
+}, t => [index('talent_builds_class_spec').on(t.className, t.specSlug)])
+
+/** Une etape de rotation : un sort de la classe (identifiant Wowhead) et quand le lancer. */
+export interface RotationStep { spellId: number, note?: string }
+
+/** Rotations par priorites ecrites par les membres : ouverture puis liste de priorites, par situation. */
+export const rotations = pgTable('rotations', {
+  id: serial('id').primaryKey(),
+  className: text('class_name').notNull(),
+  specSlug: text('spec_slug').notNull(),
+  title: text('title').notNull(),
+  kind: text('kind').notNull(), // ROTATION_KINDS : mono-cible, multi-cibles...
+  opener: jsonb('opener').$type<RotationStep[]>().notNull().default([]),
+  priority: jsonb('priority').$type<RotationStep[]>().notNull().default([]),
+  notes: text('notes'),
+  featured: boolean('featured').notNull().default(false),
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow()
+}, t => [index('rotations_class_spec').on(t.className, t.specSlug)])
+
 // ----- types partages -----
 /** Points depenses dans un arbre de talents (nom localise du jeu). */
 export interface TalentTree { name: string, points: number }

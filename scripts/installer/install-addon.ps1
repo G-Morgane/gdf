@@ -13,6 +13,8 @@ param([switch]$Sync, [switch]$Once, [switch]$Desinstaller)
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+# Pas de barre de progression : inutile dans la console invisible de la surveillance, et plus rapide
+$ProgressPreference = 'SilentlyContinue'
 
 $AddonName = 'ForeverGuildExport'
 $AddonVersion = '__ADDON_VERSION__'
@@ -37,6 +39,8 @@ function Write-Color([string]$Text, [string]$Color = 'Gray') { Write-Host $Text 
 # Dossier _forever_ a partir de ce que la personne colle : racine WoW, _forever_, Interface ou AddOns
 function Resolve-Forever([string]$Path) {
   $p = $Path.Trim().Trim('"')
+  # Battle.net ecrit des / : chemin Windows propre pour le journal et config.json
+  try { $p = [IO.Path]::GetFullPath($p) } catch { return $null }
   for ($i = 0; $i -lt 4 -and $p; $i++) {
     if ([IO.Path]::GetFileName($p) -eq '_forever_' -and (Test-Path -LiteralPath $p)) { return $p }
     $f = [IO.Path]::Combine($p, '_forever_')
@@ -105,7 +109,14 @@ function Install-Addon([string]$Forever) {
 function Stop-Sync {
   Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction SilentlyContinue |
     Where-Object { $_.CommandLine -like '*gdf-sync.ps1*' -and $_.ProcessId -ne $PID } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    ForEach-Object {
+      $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.ParentProcessId)" -ErrorAction SilentlyContinue
+      Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+      # Et la console invisible (conhost --headless) qui l'hebergeait
+      if ($parent -and $parent.Name -eq 'conhost.exe') { Stop-Process -Id $parent.ProcessId -Force -ErrorAction SilentlyContinue }
+      # Attendre la vraie fin : sinon la nouvelle surveillance trouve le verrou encore pris
+      Wait-Process -Id $_.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
+    }
 }
 
 function Get-SyncCommand {
@@ -159,7 +170,12 @@ function Start-SyncLoop {
   New-Item -ItemType Directory -Force -Path $Data | Out-Null
   # Une seule surveillance a la fois (ouverture de session + relance de l'installeur)
   $mutex = New-Object Threading.Mutex($false, 'Local\GDF-ForeverGuildExport-sync')
-  if (-not $Once -and -not $mutex.WaitOne(0)) { return }
+  if (-not $Once) {
+    $owned = $false
+    # Verrou abandonne par une surveillance arretee de force (reinstallation) : il nous revient
+    try { $owned = $mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $owned = $true }
+    if (-not $owned) { return }
+  }
 
   $forever = $null
   try { $forever = (Get-Content -LiteralPath $ConfigFile -Raw | ConvertFrom-Json).forever } catch {}

@@ -19,7 +19,10 @@ const walk = (dir: string): string[] => readdirSync(dir).flatMap((n) => {
 })
 const files = Object.fromEntries(walk(SRC).map(p => [relative(SRC, p).replaceAll('\\', '/'), readFileSync(p).toString('base64')]))
 const token = process.env.ADDON_UPLOAD_TOKEN
-if (!token) { console.error('ADDON_UPLOAD_TOKEN manquant dans .env'); process.exit(1) }
+if (!token || token.length < 24 || /change|exemple|example/i.test(token)) {
+  console.error('ADDON_UPLOAD_TOKEN manquant ou provisoire dans .env : mets-y un vrai jeton (le meme que sur Vercel)')
+  process.exit(1)
+}
 const siteUrl = (process.env.INSTALLER_SITE_URL ?? 'https://gdf-ashy.vercel.app').replace(/\/$/, '')
 const version = readFileSync(join(SRC, `${ADDON}.toc`), 'utf8').match(/^## Version:\s*(.+)$/m)?.[1]?.trim() ?? '?'
 

@@ -39,7 +39,9 @@ export default defineNuxtConfig({
   },
   nitro: {
     experimental: { tasks: true },
-    scheduledTasks: {
+    // Synchros periodiques. Sur Vercel elles deviennent des crons, et l'offre gratuite (Hobby) refuse plus d'un
+    // passage par jour : on ne les active la-bas qu'avec VERCEL_CRONS=true (offre Pro)
+    scheduledTasks: process.env.VERCEL && process.env.VERCEL_CRONS !== 'true' ? {} : {
       '*/15 * * * *': ['sync:raidhelper'],
       '0 */6 * * *': ['sync:blizzard'],
       '*/30 * * * *': ['sync:wcl'],

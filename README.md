@@ -46,7 +46,11 @@ Pour chaque joueur et chaque combat, la synchro WCL stocke dans `player_performa
 
 ## Addon
 
-Copier `addon/ForeverGuildExport` dans `World of Warcraft/_forever_/Interface/AddOns/`. En jeu :
+Copier `addon/ForeverGuildExport` dans `World of Warcraft/_forever_/Interface/AddOns/`.
+
+Installeur Windows à partager avec la guilde : `bun run addon:installer` produit `dist/Installer-ForeverGuildExport.exe`, un seul fichier sans rien à installer (environ 110 Mo, 52 Mo zippé). Il trouve WoW Forever (chemin connu de Battle.net, sinon dossiers habituels, sinon il le demande), installe ou met à jour l'addon qu'il embarque, et dit s'il faut relancer le jeu. À reconstruire et repartager à chaque changement de l'addon. Non signé : Windows SmartScreen affiche « Windows a protégé votre ordinateur », il faut cliquer « Informations complémentaires » puis « Exécuter quand même ».
+
+En jeu :
 
 - ouvrir la fenêtre de guilde et chaque fenêtre de métier pour déclencher les scans
 - `/fge` ouvre une fenêtre avec l'export JSON à coller sur la page Import de l'app

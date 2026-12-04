@@ -16,7 +16,8 @@
     "db:seed": "bun --env-file=.env run scripts/seed.ts",
     "addon:upload": "node scripts/upload-addon.mjs",
     "addon:sync": "bun scripts/addon-sync.ts",
-    "addon:sync:install": "sh scripts/install-addon-sync.sh"
+    "addon:sync:install": "sh scripts/install-addon-sync.sh",
+    "addon:installer": "bun scripts/installer/build.ts"
   },
   "dependencies": {
     "@nuxt/ui": "^4",

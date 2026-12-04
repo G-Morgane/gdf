@@ -26,10 +26,10 @@ export async function requireOfficer(event: H3Event): Promise<SessionUser> {
 
 /** Jeton partage pour le script d'upload de l'addon (pas de session navigateur). */
 export function requireAddonToken(event: H3Event) {
-  const { addonUploadToken } = useRuntimeConfig()
+  // Espaces ou retour a la ligne colles avec la valeur (variables Vercel) : sans importance
+  const expected = String(useRuntimeConfig().addonUploadToken ?? '').trim()
   const header = getHeader(event, 'authorization') ?? ''
-  const token = header.replace(/^Bearer\s+/i, '')
-  if (!addonUploadToken || token !== addonUploadToken) {
-    throw createError({ statusCode: 401, statusMessage: 'Jeton addon invalide' })
-  }
+  const token = header.replace(/^Bearer\s+/i, '').trim()
+  if (!expected) throw createError({ statusCode: 401, statusMessage: 'Jeton addon non configure sur le serveur (ADDON_UPLOAD_TOKEN)' })
+  if (token !== expected) throw createError({ statusCode: 401, statusMessage: 'Jeton addon invalide' })
 }

@@ -32,7 +32,10 @@ const PLANES: Plane[] = [
     objects: [
       // Carte decoupee du fond (meme image), pour pouvoir l'eclairer seule
       { id: 'carte', src: '/accueil/taverne/carte.webp', x: 2248, y: 548, w: 390, h: 300, to: '/donjons', label: 'Les donjons' },
-      { id: 'metiers', src: '/accueil/taverne/metiers.webp', x: 567, y: 757, w: 468, h: 514, to: '/professions', label: 'Les métiers' }
+      { id: 'metiers', src: '/accueil/taverne/metiers.webp', x: 567, y: 757, w: 468, h: 514, to: '/professions', label: 'Les métiers' },
+      // Panoplie d'armes sur le pan de mur entre la cheminee et le pilier ; le bas passe derriere la tablee.
+      // Image provisoire (SVG) : a remplacer par un calque peint panoplie.webp de 270 x 330 px, fond transparent.
+      { id: 'panoplie', src: '/accueil/taverne/panoplie.svg', x: 1790, y: 600, w: 270, h: 330, to: '/classes', label: 'Les classes' }
     ]
   },
   {

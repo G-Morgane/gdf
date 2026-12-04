@@ -242,6 +242,26 @@ export const lootAwards = pgTable('loot_awards', {
   awardedAt: timestamp('awarded_at').notNull().defaultNow()
 }, t => [index('awards_character').on(t.characterId), index('awards_item').on(t.itemId)])
 
+/**
+ * Coin des classes : liens, macros, conseils proposes par les membres pour une classe x spe.
+ * specSlug null : vaut pour toutes les spes de la classe. Publie tout de suite ; l'auteur ou un officier modifie et supprime,
+ * un officier epingle en haut de la rubrique.
+ */
+export const classResources = pgTable('class_resources', {
+  id: serial('id').primaryKey(),
+  className: text('class_name').notNull(), // WARRIOR, MAGE, ...
+  specSlug: text('spec_slug'), // slug Wowhead de la spe (arms, fury...), null = toute la classe
+  category: text('category').notNull(), // RESOURCE_CATEGORIES (shared/utils/classGuide.ts)
+  title: text('title').notNull(),
+  url: text('url'),
+  body: text('body'), // texte de la macro, du conseil, de la rotation
+  pinned: boolean('pinned').notNull().default(false),
+  authorId: text('author_id').notNull(),
+  authorName: text('author_name').notNull(),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow()
+}, t => [index('class_resources_class_spec').on(t.className, t.specSlug)])
+
 // ----- types partages -----
 /** Points depenses dans un arbre de talents (nom localise du jeu). */
 export interface TalentTree { name: string, points: number }

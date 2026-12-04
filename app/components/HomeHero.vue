@@ -50,10 +50,14 @@ const CANDLES = [{ x: 1345, y: 429 }, { x: 1468, y: 408 }, { x: 1638, y: 410 }, 
 // Bougie posee sur la table des personnages (px de l'illustration) : flamme qui vacille et lueur sur la tablee
 const TABLE_CANDLE = { x: 2013, y: 1128 }
 // Machine a musique posee sur le comptoir, sur le torchon a gauche des chopes (px de l'illustration) : toujours
-// visible, le cote droit du bar etant le premier rogne. Cliquer lance ou coupe la musique de taverne (useTavernMusic).
+// visible, le cote droit du bar etant le premier rogne. Cliquer ouvre son panneau (TavernMusicPanel) ; la musique joue par defaut (useTavernMusic).
 // machine.webp (473 x 560) a 450 px de haut : pieds a y 1304 (devant du plateau), bord droit juste avant les chopes
 const MUSIC_BOX = { id: 'musique', src: '', x: 2405, y: 854, w: 380, h: 450 }
 const music = useTavernMusic()
+// Panneau de la machine (TavernMusicPanel, 800:1000), ouvert au clic : au-dessus d'elle, devant l'affiche du raid.
+// Haut a y 240 (jamais rogne, cf. MAX_CROP), bas sur le haut du pavillon ; reste dans la zone visible en 4:3 (x < 3170).
+const MUSIC_PANEL = { x: 2331, y: 240, w: 528 }
+const musicPanel = ref(false)
 // Braises : position de depart (en % du foyer), duree et decalage, choisis a la main pour un rendu irregulier
 const EMBERS = [
   { left: 30, delay: 0, duration: 3.2 }, { left: 55, delay: 1.1, duration: 2.6 }, { left: 70, delay: 2.3, duration: 3.6 },
@@ -215,21 +219,20 @@ const glareStyle = computed(() => ({
       </template>
       <button
         v-if="p.id === 'comptoir'" type="button" class="hotspot is-music-box absolute"
-        :style="objectStyle(MUSIC_BOX)" :aria-pressed="music.playing.value"
-        :aria-label="music.playing.value ? `Couper la musique (${music.title.value})` : 'Lancer la musique'"
-        @click="music.toggle()"
+        :style="objectStyle(MUSIC_BOX)" :class="{ 'is-open': musicPanel }"
+        aria-haspopup="dialog" :aria-expanded="musicPanel"
+        :aria-label="music.playing.value ? `Machine à musique : ${music.title.value}` : 'Machine à musique'"
+        @click="musicPanel = !musicPanel"
       >
         <TavernMusicBox :playing="music.playing.value" />
         <span class="hotspot-label">{{ music.playing.value ? `♪ ${music.title.value}` : 'La musique' }}</span>
       </button>
-      <!-- Pendant la lecture : etiquette sur le devant du comptoir pour passer au morceau suivant -->
-      <button
-        v-if="p.id === 'comptoir' && music.playing.value" type="button" class="next-track absolute"
-        :style="{ left: pct(MUSIC_BOX.x + MUSIC_BOX.w / 2, ART.w), top: pct(MUSIC_BOX.y + MUSIC_BOX.h + 24, ART.h) }"
-        :title="`Morceau suivant (${music.trackCount} morceaux)`" @click="music.next()"
-      >
-        Morceau suivant ▸▸
-      </button>
+      <!-- Panneau de la machine : plaque de cuir posee au-dessus d'elle (lecture, morceaux, volume) -->
+      <TavernMusicPanel
+        v-if="p.id === 'comptoir' && musicPanel" :music="music" class="music-panel absolute"
+        :style="{ left: pct(MUSIC_PANEL.x, ART.w), top: pct(MUSIC_PANEL.y, ART.h), width: pct(MUSIC_PANEL.w, ART.w) }"
+        @close="musicPanel = false"
+      />
     </div>
     <!-- Affiche du prochain raid, au mur entre la carte et le tonneau -->
     <div v-if="raids" class="plane absolute" :style="noticePlaneStyle">
@@ -379,25 +382,9 @@ const glareStyle = computed(() => ({
 .is-music-box:hover :deep(.music-box), .is-music-box:focus-visible :deep(.music-box) {
   filter: drop-shadow(0 0 8px rgb(255 180 100 / 0.45));
 }
-/* Morceau suivant : petite etiquette en parchemin posee sur le devant du comptoir, sous la machine */
-.next-track {
-  translate: -50% 0;
-  padding: 0.1rem 0.6rem 0.15rem;
-  white-space: nowrap;
-  font-family: 'Alegreya', Georgia, serif;
-  font-size: clamp(0.7rem, 0.85vw, 0.95rem);
-  font-weight: 700;
-  color: #3a2212;
-  background: linear-gradient(#e6d1a6, #d2b47c);
-  border: 1px solid #8a5a2b;
-  border-radius: 3px;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
-  filter: brightness(0.85);
-  cursor: pointer;
-  pointer-events: auto;
-  transition: filter 0.2s;
-}
-.next-track:hover, .next-track:focus-visible { filter: brightness(1) drop-shadow(0 0 6px rgb(255 180 100 / 0.5)); outline: none; }
+/* Panneau ouvert : la machine garde son halo, son etiquette s'efface (le panneau affiche deja le titre) */
+.is-music-box.is-open :deep(.music-box) { filter: drop-shadow(0 0 8px rgb(255 180 100 / 0.45)); }
+.is-music-box.is-open .hotspot-label { display: none; }
 /* Plaque des classes : dessin deja chaud et mat, juste assombri a la lumiere de la salle, saturation a peine relevee
    (plus, le bois vire au rouge), contraste adouci, contour a peine flou comme .sign-img.
    Ombre portee sur le mur, en bas a droite (la lumiere vient du feu, en bas a gauche). */

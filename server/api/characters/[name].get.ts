@@ -62,7 +62,7 @@ export default defineEventHandler(async (event) => {
     db.select().from(schema.performanceAdvice).where(eq(schema.performanceAdvice.characterName, character.name)).orderBy(desc(schema.performanceAdvice.createdAt)),
     db.select({ id: schema.bisEntries.id, rank: schema.bisEntries.rank, note: schema.bisEntries.note, obtainedAt: schema.bisEntries.obtainedAt, item: schema.items })
       .from(schema.bisEntries).innerJoin(schema.items, eq(schema.items.id, schema.bisEntries.itemId))
-      .where(eq(schema.bisEntries.characterId, character.id)).orderBy(schema.bisEntries.rank, schema.items.name),
+      .where(eq(schema.bisEntries.characterId, character.id)).orderBy(schema.bisEntries.rank, schema.bisEntries.id),
     db.select({ id: schema.lootAwards.id, kind: schema.lootAwards.kind, note: schema.lootAwards.note, awardedAt: schema.lootAwards.awardedAt, item: schema.items })
       .from(schema.lootAwards).innerJoin(schema.items, eq(schema.items.id, schema.lootAwards.itemId))
       .where(and(eq(schema.lootAwards.characterId, character.id), eq(schema.lootAwards.status, 'confirmed'))).orderBy(desc(schema.lootAwards.awardedAt))
@@ -154,7 +154,13 @@ export default defineEventHandler(async (event) => {
 
   // Place des objets portes dans le guide Wowhead de la spe (BiS, proche, a remplacer)
   const spec = wowheadSpec(character.className, character.specName)
-  const gear = spec ? gearRanks(character.equipment, (await loadSpecBis(spec.key))[spec.key] ?? []) : {}
+  const specRows = spec ? (await loadSpecBis(spec.key))[spec.key] ?? [] : []
+  const gear = spec ? gearRanks(character.equipment, specRows) : {}
+  // Guide de la spe, case par case : suggestions dans le panneau BiS d'une case
+  const guide = specRows.map(r => ({
+    slot: r.slot, position: r.position, rankLabel: r.rankLabel, source: tidySource(describeSource(r)),
+    item: { id: r.item.id, name: r.item.name, quality: r.item.quality, wowItemId: r.item.wowItemId, itemLevel: r.item.itemLevel ?? null, stats: r.item.stats ?? {} }
+  })).sort((a, b) => a.position - b.position)
 
-  return { canEdit, gearRanks: gear, equipmentSources, equipmentBindings, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
+  return { canEdit, gearRanks: gear, guide, hasGuide: !!spec, equipmentSources, equipmentBindings, bis: bisList, awards, character, professions: profs, recipes: recs, snapshots, performances, advice: adviceRows, analysis, bossHistory, recentFights, lastRaidRank }
 })

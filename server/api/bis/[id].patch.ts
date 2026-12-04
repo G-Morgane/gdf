@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { z } from 'zod'
 
 const Body = z.object({
-  rank: z.number().int().min(1).max(5).optional(),
+  rank: z.number().int().min(1).max(99).optional(),
   note: z.string().trim().nullish(),
   obtained: z.boolean().optional()
 })

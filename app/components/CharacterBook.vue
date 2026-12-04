@@ -31,6 +31,8 @@ const props = defineProps<{
   /** Onglet BiS : seulement la page gauche, cases comparees aux BiS et cliquables */
   leftOnly?: boolean
   compare?: Record<string, BisCompare[]>
+  /** Fiche BiS : par case, etat du BiS ultime, objet porte a comparer et provenance (equipment porte alors les BiS) */
+  bisSlots?: Record<string, { mode: 'done' | 'pending' | 'ghost' | 'twohand', worn: EquipmentItem | null, source: string | null }>
   selected?: string | null
   /** Provenance des objets portes, par id d'objet du jeu */
   sources?: Record<number, string>
@@ -250,7 +252,8 @@ const chart = computed(() => {
         <PaperdollSlot
           :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
           :color="qualityColor(bySlot[slot])" :tooltip-side="col.side"
-          :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
+          :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[(compare || bisSlots) && 'is-clickable', selected === slot && 'slot-selected']" @click="(compare || bisSlots) && emit('select', slot)"
+          :bis-mode="bisSlots?.[slot]?.mode" :worn="bisSlots?.[slot]?.worn" :bis-source="bisSlots?.[slot]?.source"
           :source="sources?.[bySlot[slot]?.itemId ?? 0]" :binding="bindings?.[bySlot[slot]?.itemId ?? 0]" :rank="ranks?.[slot]"
         />
       </div>
@@ -259,7 +262,8 @@ const chart = computed(() => {
       <PaperdollSlot
         :item="bySlot[slot]" :slot-label="SLOTS[slot]!.label" :icon="SLOTS[slot]!.icon" :image="iconOf(bySlot[slot]?.itemId)"
         :color="qualityColor(bySlot[slot])" tooltip-side="top"
-        :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[compare && 'is-clickable', selected === slot && 'slot-selected']" @click="compare && emit('select', slot)"
+        :compare="compare?.[slot]" :bis-state="bisState(slot)" :class="[(compare || bisSlots) && 'is-clickable', selected === slot && 'slot-selected']" @click="(compare || bisSlots) && emit('select', slot)"
+          :bis-mode="bisSlots?.[slot]?.mode" :worn="bisSlots?.[slot]?.worn" :bis-source="bisSlots?.[slot]?.source"
         :source="sources?.[bySlot[slot]?.itemId ?? 0]" :binding="bindings?.[bySlot[slot]?.itemId ?? 0]" :rank="ranks?.[slot]"
       />
     </div>

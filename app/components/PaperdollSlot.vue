@@ -37,6 +37,15 @@ const props = defineProps<{
   binding?: string | null
   /** Place de l'objet porte dans le guide de la spe */
   rank?: { level: 'bis' | 'near' | 'meh' | 'bad', label: string } | null
+  /**
+   * Fiche BiS : la case montre le BiS ultime (item) et le compare a l'objet porte (worn).
+   * done : BiS deja porte ou obtenu ; pending : a aller chercher ; ghost : pas de BiS choisi (on voit l'objet porte, pali) ;
+   * twohand : main gauche libre, une arme a deux mains est le BiS de la main droite.
+   */
+  bisMode?: 'done' | 'pending' | 'ghost' | 'twohand' | null
+  worn?: EquipmentItem | null
+  /** Provenance du BiS (boss, artisanat...) */
+  bisSource?: string | null
 }>()
 const emit = defineEmits<{ click: [] }>()
 
@@ -52,7 +61,10 @@ const shownRank = computed(() => {
   const inList = props.compare?.some(b => b.worn)
   return inList ? { level: 'bis' as const, label: 'BiS de ta liste' } : props.rank ?? null
 })
-const hasTooltip =computed(() => !!props.item || !!props.compare?.length)
+const hasTooltip = computed(() => !!props.item || !!props.compare?.length || !!props.bisMode)
+// Fiche BiS : le BiS compare a l'objet porte, sauf s'il est deja porte
+const sameAsWorn = computed(() => !!props.item && !!props.worn && (props.item.itemId ? props.item.itemId === props.worn.itemId : props.item.name === props.worn.name))
+const bisGain = computed(() => props.item?.itemLevel != null && props.worn?.itemLevel != null ? props.item.itemLevel - props.worn.itemLevel : null)
 const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité ${b.rank}`
 </script>
 
@@ -60,7 +72,7 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
   <div class="group relative shrink-0" tabindex="0" @click="emit('click')">
     <div
       class="slot flex size-11 items-center justify-center rounded"
-      :class="[item ? 'slot-filled' : 'slot-empty', bisState === 'pending' && 'slot-bis-pending']"
+      :class="[item ? 'slot-filled' : 'slot-empty', (bisState === 'pending' || bisMode === 'pending') && 'slot-bis-pending', (bisMode === 'ghost' || bisMode === 'twohand') && 'slot-ghost']"
       :style="item ? { '--q': color } : undefined"
     >
       <img v-if="item && image && !imageFailed" :src="image" alt="" class="slot-image" loading="lazy" draggable="false" @error="imageFailed = true">
@@ -78,6 +90,26 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
         'bottom-full left-1/2 pb-2 -translate-x-1/2': tooltipSide === 'top'
       }"
     >
+      <template v-if="bisMode">
+        <div v-if="bisMode === 'twohand'" class="wow-tooltip w-52 rounded p-2.5 text-xs text-neutral-300">Main gauche libre : ton BiS de main droite est une arme à deux mains.</div>
+        <ItemTooltip
+          v-else-if="bisMode === 'ghost'" :name="item?.name" :item-level="item?.itemLevel" :quality="item?.quality" :slot-label="slotLabel"
+          :item-id="item?.itemId || null" :stats="item?.stats" header="Équipé · pas encore de BiS choisi" note="Clique sur la case pour choisir ton BiS."
+        />
+        <template v-else>
+          <ItemTooltip
+            :name="item?.name" :item-level="item?.itemLevel" :quality="item?.quality" :slot-label="slotLabel" :item-id="item?.itemId || null"
+            :stats="item?.stats" :source="bisSource" :header="bisMode === 'done' ? (sameAsWorn ? 'BiS ultime · porté' : 'BiS ultime · obtenu') : 'BiS ultime'"
+            :header-tone="bisMode === 'done' ? 'green' : 'gold'" :gain="bisMode === 'pending' && worn ? bisGain : null"
+            :compare-to="bisMode === 'pending' && !sameAsWorn ? (worn?.stats ?? {}) : undefined"
+          />
+          <ItemTooltip
+            v-if="worn && !sameAsWorn" :name="worn.name" :item-level="worn.itemLevel" :quality="worn.quality" :slot-label="slotLabel" :enchant="worn.enchant"
+            :item-id="worn.itemId || null" :stats="worn.stats" header="Équipé actuellement"
+          />
+        </template>
+      </template>
+      <template v-else>
       <ItemTooltip
         :name="item?.name" :item-level="item?.itemLevel" :quality="item?.quality" :slot-label="slotLabel" :enchant="item?.enchant"
         :item-id="item?.itemId || null" :stats="item?.stats" :source="source" :binding="binding" :rank="shownRank" :header="compare?.length ? 'Équipé actuellement' : undefined"
@@ -88,6 +120,7 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
         :header="bisHeader(b)" :header-tone="b.obtained ? 'green' : 'gold'" :gain="b.obtained ? null : b.gain"
         :stats="b.stats" :compare-to="b.obtained ? undefined : (item?.stats ?? {})"
       />
+      </template>
     </div>
   </div>
 </template>
@@ -114,6 +147,9 @@ const bisHeader = (b: BisCompare) => b.obtained ? 'BiS obtenu' : `BiS priorité 
 .slot-empty {
   border: 2px solid #3a332a;
 }
+/* Fiche BiS sans BiS choisi : l'objet porte, pali */
+.slot-ghost > * { opacity: 0.35; filter: grayscale(0.8); }
+.slot-ghost { border-style: dashed; }
 .slot-bis-pending {
   outline: 1px dashed var(--color-gold-600);
   outline-offset: 2px;

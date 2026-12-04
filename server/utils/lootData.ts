@@ -51,7 +51,9 @@ export async function candidatesFor(item: LootItem): Promise<Candidate[]> {
   const obtained = await db.select({ characterId: schema.bisEntries.characterId }).from(schema.bisEntries)
     .where(and(eq(schema.bisEntries.itemId, item.id), isNotNull(schema.bisEntries.obtainedAt)))
   const classes = [...new Set(wishes.map(w => w.className).filter((c): c is string => Boolean(c)))]
-  const rankBy = Object.fromEntries(wishes.map(w => [w.characterId, w.rank]))
+  // Rang dans la liste de la case ; anneaux et bijoux : les deux premiers sont des BiS (deux cases)
+  const top = item.slot === 'FINGER' || item.slot === 'TRINKET' ? 2 : 1
+  const rankBy = Object.fromEntries(wishes.map(w => [w.characterId, Math.max(1, w.rank - top + 1)]))
   const excluded = new Set(obtained.map(o => o.characterId))
 
   const chars = await db.select().from(schema.characters)

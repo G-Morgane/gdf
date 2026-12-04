@@ -1,4 +1,5 @@
-import { and, eq, isNull, like, or } from 'drizzle-orm'
+import { and, eq, inArray, isNull, like, or } from 'drizzle-orm'
+import { bisGroupOfItem } from '../../shared/utils/bisSlots'
 import type { WowheadSpec } from './wowheadBis'
 
 /**
@@ -67,7 +68,14 @@ export async function fillBisList(characterId: number, picks: Array<{ itemId: nu
   const kept = await db.select({ itemId: schema.bisEntries.itemId }).from(schema.bisEntries).where(eq(schema.bisEntries.characterId, characterId))
   const have = new Set(kept.map(e => e.itemId))
   const toAdd = picks.filter((p, i) => !have.has(p.itemId) && picks.findIndex(q => q.itemId === p.itemId) === i)
-  if (toAdd.length) await db.insert(schema.bisEntries).values(toAdd.map(p => ({ characterId, itemId: p.itemId, rank: 1, note: p.note }))).onConflictDoNothing()
+  // Rangs dans l'ordre du guide, case par case, apres les objets gardes
+  const slots = toAdd.length ? await db.select({ id: schema.items.id, slot: schema.items.slot }).from(schema.items).where(inArray(schema.items.id, toAdd.map(p => p.itemId))) : []
+  const keptRanks = await db.select({ rank: schema.bisEntries.rank, slot: schema.items.slot }).from(schema.bisEntries)
+    .innerJoin(schema.items, eq(schema.items.id, schema.bisEntries.itemId)).where(eq(schema.bisEntries.characterId, characterId))
+  const next: Record<string, number> = {}
+  for (const k of keptRanks) { const g = bisGroupOfItem(k.slot) ?? ''; next[g] = Math.max(next[g] ?? 0, k.rank) }
+  const rankOf = (itemId: number) => { const g = bisGroupOfItem(slots.find(s => s.id === itemId)?.slot) ?? ''; return next[g] = (next[g] ?? 0) + 1 }
+  if (toAdd.length) await db.insert(schema.bisEntries).values(toAdd.map(p => ({ characterId, itemId: p.itemId, rank: rankOf(p.itemId), note: p.note }))).onConflictDoNothing()
   return { added: toAdd.length, replaced: removed.length, kept: picks.length - toAdd.length }
 }
 

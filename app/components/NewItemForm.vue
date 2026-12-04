@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /** Formulaire de creation d'objet (catalogue). */
-const props = defineProps<{ name?: string }>()
+const props = defineProps<{ name?: string, initialSlot?: string }>()
 const emit = defineEmits<{ created: [item: { id: number, name: string, slot: string | null, itemLevel: number | null, quality: number | null }], cancel: [] }>()
 const toast = useToast()
-const form = reactive({ name: props.name ?? '', slot: undefined as string | undefined, itemLevel: undefined as number | undefined, source: '', quality: 4 })
+const form = reactive({ name: props.name ?? '', slot: props.initialSlot as string | undefined, itemLevel: undefined as number | undefined, source: '', quality: 4 })
 watch(() => props.name, v => { form.name = v ?? '' })
 const slotItems = Object.entries(ITEM_SLOT_LABELS).map(([value, label]) => ({ value, label }))
 const qualityItems = [{ value: 3, label: 'Rare' }, { value: 4, label: 'Épique' }, { value: 5, label: 'Légendaire' }]

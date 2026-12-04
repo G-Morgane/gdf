@@ -13,7 +13,7 @@ export interface SpecBisRow {
   zoneId: number | null
   zoneName: string | null
   note: string | null
-  item: { id: number, name: string, quality: number | null, wowItemId: number | null, frName?: string | null, stats?: Partial<Record<string, number>> | null }
+  item: { id: number, name: string, quality: number | null, wowItemId: number | null, itemLevel?: number | null, frName?: string | null, stats?: Partial<Record<string, number>> | null }
 }
 
 export interface Upgrade extends Omit<SpecBisRow, 'note'> {
@@ -139,7 +139,7 @@ export async function loadSpecBis(specKey?: string): Promise<Record<string, Spec
   const rows = await db.select({
     specKey: schema.specBis.specKey, slot: schema.specBis.slot, position: schema.specBis.position, rankLabel: schema.specBis.rankLabel,
     sourceType: schema.specBis.sourceType, sourceName: schema.specBis.sourceName, zoneId: schema.specBis.zoneId, zoneName: schema.specBis.zoneName, note: schema.specBis.note,
-    item: { id: schema.items.id, name: schema.items.name, quality: schema.items.quality, wowItemId: schema.items.wowItemId, frName: schema.wowheadItems.name, stats: schema.wowheadItems.stats }
+    item: { id: schema.items.id, name: schema.items.name, quality: schema.items.quality, wowItemId: schema.items.wowItemId, itemLevel: schema.items.itemLevel, frName: schema.wowheadItems.name, stats: schema.wowheadItems.stats }
   }).from(schema.specBis).innerJoin(schema.items, eq(schema.items.id, schema.specBis.itemId))
     // Fiche Wowhead importee : nom francais (objet refait par Forever) et stats (tri par role)
     .leftJoin(schema.wowheadItems, and(eq(schema.wowheadItems.wowItemId, schema.items.wowItemId), eq(schema.wowheadItems.found, true)))

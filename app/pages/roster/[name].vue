@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { BisCompare } from '~/components/PaperdollSlot.vue'
-import { equipSlots } from '~~/server/utils/loot'
+import type { EquipmentItem } from '~~/server/db/schema'
 
 const route = useRoute()
 const { data, error, refresh } = await useFetch(`/api/characters/${route.params.name}`)
@@ -62,10 +61,13 @@ async function patchProfile(body: Record<string, unknown>) {
   try { await $fetch(`/api/characters/${c.value.name}`, { method: 'PATCH', body }); await refresh() } catch (e) { toast.add({ title: errorMessage(e), color: 'error' }) }
 }
 
-// BiS ranges par case du personnage. Anneaux et bijoux : un BiS deja porte reste sur sa case,
-// les autres vont par priorite sur les cases les plus faibles ; les surplus s'affichent sur les deux.
+// ---- Fiche BiS : chaque case montre le BiS ultime (premier de la liste de la case), un clic ouvre sa liste a droite ----
 const selectedSlot = ref<string | null>(null)
-const bisDone = computed(() => data.value!.bis.filter(b => b.obtainedAt || b.equipped).length)
+const BIS_CASES = ['HEAD', 'NECK', 'SHOULDER', 'BACK', 'CHEST', 'WRIST', 'HANDS', 'WAIST', 'LEGS', 'FEET', 'FINGER_1', 'FINGER_2', 'TRINKET_1', 'TRINKET_2', 'MAIN_HAND', 'OFF_HAND', 'RANGED']
+function selectSlot(s: string) {
+  if (!BIS_CASES.includes(s)) return
+  selectedSlot.value = selectedSlot.value === s ? null : s
+}
 // Remplissage de la liste BiS depuis un guide (remplace l'import precedent, garde les ajouts a la main)
 const filling = ref<'wowhead' | 'wowtbc' | null>(null)
 // Liste de reference du joueur : celle du dernier remplissage (note des objets importes)
@@ -82,39 +84,59 @@ async function fillBis(source: 'wowhead' | 'wowtbc') {
   } catch (e) { toast.add({ title: errorMessage(e), color: 'error' }) } finally { filling.value = null }
 }
 type BisRow = NonNullable<typeof data.value>['bis'][number]
-const bisBySlot = computed(() => {
-  const out: Record<string, BisCompare[]> = {}
-  const eq = c.value.equipment
-  const toCompare = (b: BisRow, slot: string): BisCompare => {
-    const worn = eq.find(e => e.slot === slot)
-    return { id: b.item.id, wowItemId: b.item.wowItemId, name: b.item.name, itemLevel: b.item.itemLevel, quality: b.item.quality, source: b.item.source, rank: b.rank, obtained: !!b.obtainedAt || b.equipped, worn: b.equippedSlot === slot, stats: b.item.stats,
-      gain: b.item.itemLevel != null ? b.item.itemLevel - (worn?.itemLevel ?? 0) : null }
-  }
-  const groups: Record<string, BisRow[]> = {}
-  for (const b of data.value!.bis) (groups[b.item.slot ?? ''] ??= []).push(b)
-  for (const [itemSlot, list] of Object.entries(groups)) {
-    const slots = equipSlots(itemSlot)
-    if (!slots.length) continue
-    // Deux mains et main droite visent la meme case : on ajoute, sans ecraser
-    if (slots.length === 1) { (out[slots[0]!] ??= []).push(...list.sort((a, b) => a.rank - b.rank).map(b => toCompare(b, slots[0]!))); continue }
-    const free = [...slots].sort((a, b) => (eq.find(e => e.slot === a)?.itemLevel ?? 0) - (eq.find(e => e.slot === b)?.itemLevel ?? 0))
+const isBisDone = (b: BisRow) => !!b.obtainedAt || b.equipped
+// Listes par groupe de cases (anneaux, bijoux, main droite avec les deux mains...), dans l'ordre de priorite
+const bisGroups = computed(() => {
+  const out: Record<string, BisRow[]> = {}
+  for (const b of data.value!.bis) { const g = bisGroupOfItem(b.item.slot); if (g) (out[g] ??= []).push(b) }
+  for (const list of Object.values(out)) list.sort((a, b) => a.rank - b.rank || a.id - b.id)
+  return out
+})
+const looseBis = computed(() => data.value!.bis.filter(b => !bisGroupOfItem(b.item.slot)))
+// BiS ultime de chaque case ; anneaux et bijoux : les deux premiers, chacun sur la case ou il est deja porte
+const ultimate = computed(() => {
+  const out: Record<string, BisRow | null> = Object.fromEntries(BIS_CASES.map(s => [s, null]))
+  for (const [g, list] of Object.entries(bisGroups.value)) {
+    const free = [...bisGroupCases(g)]
     const rest: BisRow[] = []
-    for (const b of list) {
-      const wornIn = slots.find(s => s === b.equippedSlot)
-      if (wornIn) { (out[wornIn] ??= []).push(toCompare(b, wornIn)); free.splice(free.indexOf(wornIn), 1) } else rest.push(b)
+    for (const b of list.slice(0, free.length)) {
+      const at = free.indexOf(b.equippedSlot ?? '')
+      if (at >= 0) { out[free[at]!] = b; free.splice(at, 1) } else rest.push(b)
     }
-    rest.sort((a, b) => Number(!!a.obtainedAt || a.equipped) - Number(!!b.obtainedAt || b.equipped) || a.rank - b.rank)
-    rest.forEach((b, i) => {
-      const targets = free[i] ? [free[i]!] : slots
-      for (const s of targets) (out[s] ??= []).push(toCompare(b, s))
-    })
+    rest.forEach((b, i) => { out[free[i]!] = b })
   }
   return out
 })
-const slotEntries = computed(() => {
-  if (!selectedSlot.value) return []
-  const ids = new Set((bisBySlot.value[selectedSlot.value] ?? []).map(b => b.id))
-  return data.value!.bis.filter(b => ids.has(b.item.id))
+const twoHandBis = computed(() => ultimate.value.MAIN_HAND?.item.slot === 'TWO_HAND')
+const wornIn = (s: string) => c.value.equipment.find(e => e.slot === s) ?? null
+// Equipement montre sur la fiche : les BiS ultimes ; sans BiS choisi, l'objet porte en pale
+const bisSheet = computed(() => {
+  const gear: EquipmentItem[] = []
+  const slots: Record<string, { mode: 'done' | 'pending' | 'ghost' | 'twohand', worn: EquipmentItem | null, source: string | null }> = {}
+  for (const s of BIS_CASES) {
+    const b = ultimate.value[s]
+    const worn = wornIn(s)
+    if (s === 'OFF_HAND' && twoHandBis.value) { slots[s] = { mode: 'twohand', worn, source: null }; continue }
+    if (b) {
+      gear.push({ slot: s, itemId: b.item.wowItemId ?? 0, name: b.item.name, itemLevel: b.item.itemLevel ?? undefined, quality: b.item.quality ?? undefined, stats: b.item.stats })
+      slots[s] = { mode: isBisDone(b) ? 'done' : 'pending', worn, source: b.item.source }
+    } else {
+      if (worn) gear.push(worn)
+      slots[s] = { mode: 'ghost', worn, source: null }
+    }
+  }
+  for (const s of ['SHIRT', 'TABARD']) { const w = wornIn(s); if (w) gear.push(w) }
+  const ranks = Object.fromEntries(Object.entries(slots).filter(([, v]) => v.mode === 'done').map(([k]) => [k, { level: 'bis' as const, label: 'BiS obtenu' }]))
+  return { gear, slots, ranks }
+})
+const bisCases = computed(() => BIS_CASES.filter(s => bisSheet.value.slots[s]?.mode !== 'twohand'))
+const bisDone = computed(() => bisCases.value.filter(s => bisSheet.value.slots[s]?.mode === 'done').length)
+const bisChosen = computed(() => bisCases.value.filter(s => ultimate.value[s]).length)
+const selectedGroup = computed(() => selectedSlot.value ? bisGroupOfCase(selectedSlot.value) : null)
+const selectedGuide = computed(() => {
+  if (!selectedGroup.value) return []
+  const slots = bisGroupItemSlots(selectedGroup.value)
+  return data.value!.guide.filter(g => slots.includes(g.slot))
 })
 
 // Dernier scan du stuff (snapshot le plus recent) : date, origine et fraicheur
@@ -148,39 +170,59 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 
     <!-- ===== BiS et butin : fenetre de personnage avec comparaison BiS au survol ===== -->
     <template v-else-if="tab === 'butin'">
-      <!-- Meme page gauche que l'Apercu, cases comparees a la liste BiS -->
+      <!-- Meme page gauche que l'Apercu, chaque case porte le BiS ultime -->
       <CharacterBook
         left-only
-        :equipment="c.equipment" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
-        :professions="[]" :fights="[]" :snapshots="[]" :awards="[]" :scan="lastScan" :sources="data.equipmentSources" :bindings="data.equipmentBindings" :ranks="data.gearRanks"
+        :equipment="bisSheet.gear" :name="c.name" :class-name="c.className" :race="c.race" :avatar="c.avatar" :level="c.level" :average-item-level="c.averageItemLevel"
+        :professions="[]" :fights="[]" :snapshots="[]" :awards="[]" :scan="lastScan" :ranks="bisSheet.ranks"
         :spec-name="c.specName" :is-main="c.isMain" :can-edit-profile="data.canEdit" @profile="patchProfile"
-        :compare="bisBySlot" :selected="selectedSlot" @select="s => selectedSlot = selectedSlot === s ? null : s"
+        :bis-slots="bisSheet.slots" :selected="selectedSlot" @select="selectSlot"
       />
       <BookPage side="right">
+        <template v-if="selectedSlot">
+          <BisSlotPanel
+            :character-id="c.id" :can-edit="data.canEdit" :case-slot="selectedSlot" :entries="bisGroups[selectedGroup!] ?? []"
+            :guide="selectedGuide" :worn="wornIn(selectedSlot)" :has-guide="data.hasGuide" @changed="refresh" @close="selectedSlot = null"
+          />
+          <details v-if="data.canEdit" class="bk-fix">
+            <summary>Corriger l'objet équipé</summary>
+            <GearEditor :name="c.name" :equipment="c.equipment" :can-edit="data.canEdit" :slots="[selectedSlot]" @changed="refresh" />
+          </details>
+        </template>
+        <template v-else>
         <div class="bk-bis-count">
-          <p class="bk-hint">Pastille verte : BiS de ta liste ou du guide. Bleu presque BiS, orange loin dans le guide, rouge absent.<br>Survole une case pour comparer, clique pour la gérer.</p>
-          <span class="bk-big">{{ bisDone }} / {{ data.bis.length }}</span>
+          <p class="bk-hint">Chaque case montre ton BiS ultime. <b>Clique sur une case</b> pour voir et classer ses objets, en ajouter ou les comparer.</p>
+          <span class="bk-big">{{ bisDone }} / {{ bisCases.length }}</span>
           <span class="bk-label">BiS obtenus</span>
         </div>
-        <section v-if="selectedSlot" class="bk-sec">
-          <h3 class="bk-h">
-            {{ GEAR_SLOT_LABELS[selectedSlot] }}
-            <UButton icon="i-lucide-x" size="xs" variant="ghost" color="neutral" class="ml-auto" title="Toutes les cases" @click="selectedSlot = null" />
-          </h3>
-          <p class="bk-label">Équipé</p>
-          <GearEditor :name="c.name" :equipment="c.equipment" :can-edit="data.canEdit" :slots="[selectedSlot]" @changed="refresh" />
-          <p class="bk-label mt-3">BiS pour cette case</p>
-          <BisEditor :character-id="c.id" :entries="slotEntries" :can-edit="data.canEdit" compact hide-progress @changed="refresh" />
-        </section>
-        <section v-else class="bk-sec">
-          <h3 class="bk-h">Liste BiS</h3>
+        <section class="bk-sec">
+          <h3 class="bk-h">Mon BiS ultime <span class="bk-count">{{ bisChosen }} case{{ bisChosen > 1 ? 's' : '' }} sur {{ bisCases.length }}</span></h3>
           <div v-if="data.canEdit" class="bk-fill">
-            <span>{{ bisSource ? 'Basée sur' : 'Remplir avec la liste de' }}</span>
+            <span>{{ bisSource ? 'Basé sur' : 'Remplir avec la liste de' }}</span>
             <button v-for="src in (['wowhead', 'wowtbc'] as const)" :key="src" type="button" :class="bisSource === src && 'is-on'" :disabled="!!filling" :title="bisSource === src ? 'Réappliquer cette liste' : 'Remplacer par cette liste (garde les ajouts à la main)'" @click="fillBis(src)">
               <UIcon :name="filling === src ? 'i-lucide-loader-circle' : 'i-lucide-list-plus'" :class="filling === src && 'animate-spin'" />{{ src === 'wowhead' ? 'Wowhead' : 'wowtbc.gg' }}
             </button>
           </div>
-          <BisEditor :character-id="c.id" :entries="data.bis" :can-edit="data.canEdit" compact @changed="refresh" />
+          <ul class="bk-bis-list">
+            <li v-for="s in bisCases" :key="s">
+              <button type="button" class="bk-bis-row" @click="selectSlot(s)">
+                <span class="bk-bis-slot">{{ GEAR_SLOT_LABELS[s] }}</span>
+                <span v-if="ultimate[s]" class="min-w-0 flex-1 truncate"><ItemName :name="ultimate[s]!.item.name" :quality="ultimate[s]!.item.quality" :link="false" /></span>
+                <span v-else class="bk-muted min-w-0 flex-1">à choisir</span>
+                <UIcon v-if="bisSheet.slots[s]?.mode === 'done'" name="i-lucide-check" class="text-green-700" />
+                <UIcon name="i-lucide-chevron-right" class="bk-bis-go" />
+              </button>
+            </li>
+          </ul>
+          <template v-if="looseBis.length">
+            <p class="bk-label mt-3">Sans emplacement</p>
+            <ul class="bk-bis-list">
+              <li v-for="b in looseBis" :key="b.id" class="bk-bis-row">
+                <span class="min-w-0 flex-1 truncate"><ItemName :id="b.item.id" :name="b.item.name" :quality="b.item.quality" /></span>
+                <span class="bk-muted">emplacement à renseigner sur la fiche de l'objet</span>
+              </li>
+            </ul>
+          </template>
         </section>
         <section class="bk-sec">
           <h3 class="bk-h">Butin reçu <span class="bk-count">{{ data.awards.length }}</span></h3>
@@ -192,6 +234,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
           </ul>
           <p v-else class="bk-muted">Rien reçu pour l'instant.</p>
         </section>
+        </template>
       </BookPage>
     </template>
 
@@ -431,6 +474,13 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
 .bk-big { font-size: max(2.6cqw, 22px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .bk-bis-count { display: flex; align-items: baseline; gap: 0.8cqw; }
 .bk-bis-count .bk-hint { flex: 1; margin: 0; }
+.bk-bis-list { display: flex; flex-direction: column; }
+.bk-bis-row { display: flex; width: 100%; align-items: center; gap: 0.6cqw; padding: 0.25cqw 0.3cqw; text-align: left; border-bottom: 1px solid rgb(90 55 25 / 0.18); }
+button.bk-bis-row:hover { background: rgb(120 80 40 / 0.08); }
+.bk-bis-slot { flex: none; width: max(7cqw, 80px); font-size: 0.9em; font-weight: 700; color: #6a4a2a; }
+.bk-bis-go { flex: none; color: rgb(106 74 42 / 0.5); }
+.bk-fix { margin-top: 1.2cqw; font-size: 0.9em; }
+.bk-fix summary { cursor: pointer; font-style: italic; color: #6a4a2a; }
 .bk-box { padding: 0.8cqw; border: 1px solid rgb(90 55 25 / 0.3); border-radius: 0.4cqw; background: rgb(120 80 40 / 0.06); }
 .bk-advice { padding: 0.7cqw 0.8cqw; border-left: max(0.25cqw, 3px) solid #8b2a22; background: rgb(120 80 40 / 0.07); }
 .bk-num { display: flex; width: 1.7cqw; height: 1.7cqw; min-width: 18px; min-height: 18px; align-items: center; justify-content: center; border-radius: 9999px; font-weight: 800; color: #f1dcb4; background: #6b3424; }

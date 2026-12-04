@@ -112,7 +112,7 @@ function Stop-Sync {
     ForEach-Object {
       $parent = Get-CimInstance Win32_Process -Filter "ProcessId = $($_.ParentProcessId)" -ErrorAction SilentlyContinue
       Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
-      # Et la console invisible (conhost --headless) qui l'hebergeait
+      # Et la console invisible (conhost --headless) des premieres versions de l'installeur
       if ($parent -and $parent.Name -eq 'conhost.exe') { Stop-Process -Id $parent.ProcessId -Force -ErrorAction SilentlyContinue }
       # Attendre la vraie fin : sinon la nouvelle surveillance trouve le verrou encore pris
       Wait-Process -Id $_.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
@@ -120,8 +120,9 @@ function Stop-Sync {
 }
 
 function Get-SyncCommand {
-  # conhost --headless : aucune fenetre, meme pas un clignotement a l'ouverture de session
-  "conhost.exe --headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$SyncScript`" -Sync"
+  # PowerShell masque (au plus un bref clignotement a l'ouverture de session). Pas conhost --headless :
+  # Windows y gele le processus au bout de quelques secondes (tous ses threads suspendus)
+  "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$SyncScript`" -Sync"
 }
 
 function Install-Sync([string]$Forever) {
@@ -131,7 +132,7 @@ function Install-Sync([string]$Forever) {
   Unblock-File -LiteralPath $SyncScript -ErrorAction SilentlyContinue
   @{ forever = $Forever } | ConvertTo-Json | Set-Content -LiteralPath $ConfigFile -Encoding UTF8
   Set-ItemProperty -Path $RunKey -Name $RunValue -Value (Get-SyncCommand)
-  Start-Process -FilePath 'conhost.exe' -ArgumentList "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$SyncScript`" -Sync" -WindowStyle Hidden
+  Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$SyncScript`" -Sync" -WindowStyle Hidden
 }
 
 function Uninstall-Sync {

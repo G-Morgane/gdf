@@ -29,7 +29,17 @@ const SPEC_ICONS: Record<string, string> = {
 }
 const specIcon = (slug: string) => SPEC_ICONS[`${props.className}/${slug}`]
 /** Fonds peints des arbres (public/classes/talents/<classe>-<spe>.webp), ajoutes spe par spe */
-const TREE_ART = new Set(['HUNTER/beast-mastery', 'HUNTER/marksmanship', 'HUNTER/survival'])
+const TREE_ART = new Set([
+  'WARRIOR/arms', 'WARRIOR/fury', 'WARRIOR/protection',
+  'PALADIN/holy', 'PALADIN/protection', 'PALADIN/retribution',
+  'HUNTER/beast-mastery', 'HUNTER/marksmanship', 'HUNTER/survival',
+  'ROGUE/assassination', 'ROGUE/combat', 'ROGUE/subtlety',
+  'PRIEST/discipline', 'PRIEST/holy', 'PRIEST/shadow',
+  'SHAMAN/elemental', 'SHAMAN/enhancement', 'SHAMAN/restoration',
+  'MAGE/arcane', 'MAGE/fire', 'MAGE/frost',
+  'WARLOCK/affliction', 'WARLOCK/demonology', 'WARLOCK/destruction',
+  'DRUID/balance', 'DRUID/feral', 'DRUID/restoration'
+])
 const treeArt = (slug: string) => TREE_ART.has(`${props.className}/${slug}`) ? `/classes/talents/${GUIDE_CLASSES[props.className]?.slug}-${slug}.webp` : null
 /** Paliers debloques d'un arbre : 5 points par palier */
 const unlockedRows = (tree: TalentTree) => Math.floor(treePoints(tree, points.value) / POINTS_PER_ROW) + 1

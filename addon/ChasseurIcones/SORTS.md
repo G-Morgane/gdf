@@ -1,0 +1,118 @@
+# Chasseur Icônes : liste des sorts
+
+Une icône par sort. Pour la remplacer, dépose ton image dans `Icons/` **avec exactement le nom de fichier indiqué**.
+
+**Format attendu par le jeu**
+- TGA 32 bits (avec canal alpha), non compressé ou RLE
+- carré, côté en puissance de 2 : 64×64 conseillé (128×128 ou 256×256 marchent aussi)
+- prévoir ~8 % de marge : les barres d'action rognent un peu les bords
+- après ajout d'un nouveau fichier, **relancer le jeu** (un `/reload` ne suffit pas pour un fichier nouveau)
+
+**Le plus simple : une planche.** Peins plusieurs icônes sur une même image (cases sombres sur fond clair), puis :
+
+```
+bun scripts/hunter-icons-slice.ts planche.webp 3x2 tir-des-arcanes,morsure-de-serpent,visee,fleches-multiples,salve,marque-du-chasseur
+```
+
+Les cases sont trouvées et rognées toutes seules, puis lues de gauche à droite et de haut en bas. Chaque icône devient un TGA 128×128, avec un aperçu PNG dans `art/`, et elle est notée dans `perso.json`. Le générateur des icônes provisoires (`bun scripts/hunter-icons.ts`) n'y touche plus.
+
+**Déjà peintes à la main** : Tir des arcanes, Morsure de serpent, Visée, Flèches multiples, Salve, Marque du chasseur (planche 1).
+
+L'id est celui du rang 1 ; tous les rangs du sort prennent la même icône.
+
+## Tirs
+
+| Sort | Id | Fichier |
+|---|---|---|
+| Tir automatique | 75 | `tir-automatique.tga` |
+| Tir des arcanes | 3044 | `tir-des-arcanes.tga` |
+| Visée | 19434 | `visee.tga` |
+| Tir assuré | 34120 | `tir-assure.tga` |
+| Flèches multiples | 2643 | `fleches-multiples.tga` |
+| Salve | 1510 | `salve.tga` |
+| Trait de choc | 5116 | `trait-de-choc.tga` |
+| Flèche de dispersion | 19503 | `fleche-de-dispersion.tga` |
+| Tir bâillonnant | 34490 | `tir-baillonnant.tga` |
+| Tir tranquillisant | 19801 | `tir-tranquillisant.tga` |
+| Tir provocateur | 20736 | `tir-provocateur.tga` |
+| Tir rapide | 3045 | `tir-rapide.tga` |
+| Aura de précision | 19506 | `aura-de-precision.tga` |
+| Marque du chasseur | 1130 | `marque-du-chasseur.tga` |
+| Fusée éclairante | 1543 | `fusee-eclairante.tga` |
+| Détournement | 34477 | `detournement.tga` |
+
+## Piqûres
+
+| Sort | Id | Fichier |
+|---|---|---|
+| Morsure de serpent | 1978 | `morsure-de-serpent.tga` |
+| Piqûre de scorpide | 3043 | `piqure-de-scorpide.tga` |
+| Morsure de vipère | 3034 | `morsure-de-vipere.tga` |
+| Piqûre de wyverne | 19386 | `piqure-de-wyverne.tga` |
+
+## Aspects
+
+| Sort | Id | Fichier |
+|---|---|---|
+| Aspect du faucon | 13165 | `aspect-du-faucon.tga` |
+| Aspect du singe | 13163 | `aspect-du-singe.tga` |
+| Aspect du guépard | 5118 | `aspect-du-guepard.tga` |
+| Aspect de la meute | 13159 | `aspect-de-la-meute.tga` |
+| Aspect de la vipère | 34074 | `aspect-de-la-vipere.tga` |
+| Aspect de la bête | 13161 | `aspect-de-la-bete.tga` |
+| Aspect de la nature | 20043 | `aspect-de-la-nature.tga` |
+
+## Pièges
+
+| Sort | Id | Fichier |
+|---|---|---|
+| Piège givrant | 1499 | `piege-givrant.tga` |
+| Piège de givre | 13809 | `piege-de-givre.tga` |
+| Piège d'immolation | 13795 | `piege-dimmolation.tga` |
+| Piège explosif | 13813 | `piege-explosif.tga` |
+| Piège à serpents | 34600 | `piege-a-serpents.tga` |
+
+## Mêlée et survie
+
+| Sort | Id | Fichier |
+|---|---|---|
+| Attaque du raptor | 2973 | `attaque-du-raptor.tga` |
+| Morsure de la mangouste | 1495 | `morsure-de-la-mangouste.tga` |
+| Coupure d'ailes | 2974 | `coupure-d-ailes.tga` |
+| Contre-attaque | 19306 | `contre-attaque.tga` |
+| Désengagement | 781 | `desengagement.tga` |
+| Dissuasion | 19263 | `dissuasion.tga` |
+| Feindre la mort | 5384 | `feindre-la-mort.tga` |
+| Promptitude | 23989 | `promptitude.tga` |
+
+## Familier et bêtes
+
+| Sort | Id | Fichier |
+|---|---|---|
+| Appel du familier | 883 | `appel-du-familier.tga` |
+| Renvoyer le familier | 2641 | `renvoyer-le-familier.tga` |
+| Ressusciter le familier | 982 | `ressusciter-le-familier.tga` |
+| Guérison du familier | 136 | `guerison-du-familier.tga` |
+| Nourrir le familier | 6991 | `nourrir-le-familier.tga` |
+| Courroux bestial | 19574 | `courroux-bestial.tga` |
+| Intimidation | 19577 | `intimidation.tga` |
+| Ordre de tuer | 34026 | `ordre-de-tuer.tga` |
+| Apprivoiser une bête | 1515 | `apprivoiser-une-bete.tga` |
+| Connaissance des bêtes | 1462 | `connaissance-des-betes.tga` |
+| Œil de la bête | 1002 | `oeil-de-la-bete.tga` |
+| Effrayer une bête | 1513 | `effrayer-une-bete.tga` |
+
+## Pistage
+
+| Sort | Id | Fichier |
+|---|---|---|
+| Pistage des bêtes | 1494 | `pistage-betes.tga` |
+| Pistage des humanoïdes | 19883 | `pistage-humanoides.tga` |
+| Pistage des morts-vivants | 19884 | `pistage-morts-vivants.tga` |
+| Pistage des camouflés | 19885 | `pistage-camoufles.tga` |
+| Pistage des élémentaires | 19880 | `pistage-elementaires.tga` |
+| Pistage des démons | 19878 | `pistage-demons.tga` |
+| Pistage des géants | 19882 | `pistage-geants.tga` |
+| Pistage des draconiens | 19879 | `pistage-draconiens.tga` |
+
+Pour ajouter un sort qui manque : ajoute une ligne dans `Data.lua` (`[id] = "nom-du-fichier",`) et dépose `Icons/nom-du-fichier.tga`.

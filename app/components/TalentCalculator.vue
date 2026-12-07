@@ -28,6 +28,9 @@ const SPEC_ICONS: Record<string, string> = {
   'DRUID/balance': 'spell_nature_starfall', 'DRUID/feral': 'ability_racial_bearform', 'DRUID/restoration': 'spell_nature_healingtouch'
 }
 const specIcon = (slug: string) => SPEC_ICONS[`${props.className}/${slug}`]
+/** Fonds peints des arbres (public/classes/talents/<classe>-<spe>.webp), ajoutes spe par spe */
+const TREE_ART = new Set(['HUNTER/beast-mastery', 'HUNTER/marksmanship', 'HUNTER/survival'])
+const treeArt = (slug: string) => TREE_ART.has(`${props.className}/${slug}`) ? `/classes/talents/${GUIDE_CLASSES[props.className]?.slug}-${slug}.webp` : null
 /** Paliers debloques d'un arbre : 5 points par palier */
 const unlockedRows = (tree: TalentTree) => Math.floor(treePoints(tree, points.value) / POINTS_PER_ROW) + 1
 const classColor = computed(() => CLASS_COLORS[props.className] ?? '#c8a060')
@@ -111,8 +114,9 @@ const tipLines = computed(() => {
   <div class="tc" :style="{ '--cls': classColor }">
     <div class="tc-trees">
       <section
-        v-for="tree in trees" :key="tree.id" class="tc-tree" :class="{ 'is-main': treePoints(tree, points) && treePoints(tree, points) === Math.max(...trees.map(x => treePoints(x, points))) }"
-        :style="specIcon(tree.specSlug) ? { '--wm': `url(${itemIconUrl(specIcon(tree.specSlug)!)})` } : undefined"
+        v-for="tree in trees" :key="tree.id" class="tc-tree"
+        :class="{ 'is-main': treePoints(tree, points) && treePoints(tree, points) === Math.max(...trees.map(x => treePoints(x, points))), 'has-art': treeArt(tree.specSlug) }"
+        :style="treeArt(tree.specSlug) ? { '--art': `url(${treeArt(tree.specSlug)})` } : specIcon(tree.specSlug) ? { '--wm': `url(${itemIconUrl(specIcon(tree.specSlug)!)})` } : undefined"
       >
         <header class="tc-head">
           <img v-if="specIcon(tree.specSlug)" :src="itemIconUrl(specIcon(tree.specSlug)!, 'medium')" alt="" class="tc-spec-icon">
@@ -242,6 +246,27 @@ const tipLines = computed(() => {
 .tc-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.6rem; border-radius: 9999px; border: 1px solid rgb(106 68 38 / 0.35); background: rgb(120 80 40 / 0.08); }
 .tc-foot b { color: #3a1f0f; font-variant-numeric: tabular-nums; }
 .tc-help { width: 100%; text-align: center; font-size: 0.8rem; font-style: italic; color: #6a4426; }
+/* Arbre avec fond peint : la peinture remplit le cadre, ses bords se fondent dans le parchemin, textes clairs */
+.tc-tree.has-art { background: var(--art) center / cover no-repeat; border-color: rgb(74 46 22 / 0.7); }
+.tc-tree.has-art::before { inset: 0; border-radius: inherit; background: linear-gradient(rgb(20 12 6 / 0.35), rgb(20 12 6 / 0.05) 30%, rgb(20 12 6 / 0.2)); opacity: 1; filter: none; mix-blend-mode: normal; mask-image: none; }
+.tc-tree.has-art::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 14px 4px rgb(214 184 136 / 0.55), inset 0 0 0 1px rgb(241 220 180 / 0.35); }
+.has-art .tc-head { border-bottom-color: rgb(241 220 180 / 0.3); }
+.has-art .tc-head h3 { color: #f6e6c4; text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+.has-art .tc-spec-icon { border-color: #d8b878; }
+.has-art .tc-reset { color: #f1dcb4; }
+.has-art .tc-row.is-open { background: linear-gradient(90deg, rgb(241 220 180 / 0.14), rgb(241 220 180 / 0.03)); }
+.has-art .tc-row i { color: rgb(241 220 180 / 0.45); }
+.has-art .tc-row.is-open i { color: #f3d27a; text-shadow: 0 1px 2px #000; }
+.has-art .tc-talent.is-locked { opacity: 0.8; border-color: rgb(30 20 12 / 0.7); background: #1a120b; box-shadow: 0 1px 3px rgb(0 0 0 / 0.5); }
+.has-art .tc-talent.is-locked img { filter: grayscale(1) brightness(0.55); mix-blend-mode: normal; }
+.has-art .tc-arrow { background: rgb(241 220 180 / 0.35); }
+.has-art .tc-arrow.is-down::after { border-top-color: rgb(241 220 180 / 0.35); }
+.has-art .tc-arrow.is-right::after { border-left-color: rgb(241 220 180 / 0.35); }
+.has-art .tc-arrow.is-left::after { border-right-color: rgb(241 220 180 / 0.35); }
+.has-art .tc-arrow.is-on { background: linear-gradient(90deg, #b8862e, #f3d27a, #b8862e); }
+.has-art .tc-arrow.is-on.is-down::after { border-top-color: #e0b04a; }
+.has-art .tc-arrow.is-on.is-right::after { border-left-color: #e0b04a; }
+.has-art .tc-arrow.is-on.is-left::after { border-right-color: #e0b04a; }
 /* Petit ecran : l'arbre (grille en pixels) est reduit pour tenir dans le parchemin */
 @media (max-width: 560px) { .tc-tree { zoom: 0.8; } }
 /* Infobulle facon jeu */

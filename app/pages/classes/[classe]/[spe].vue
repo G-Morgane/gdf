@@ -235,7 +235,7 @@ const pct = (a: number, b: number) => b ? Math.round(100 * a / b) : 0
 </template>
 
 <style scoped>
-.spec-scene :deep(.scene-panel) { width: min(100%, 60rem); }
+.spec-scene :deep(.scene-panel) { width: min(100%, 68rem); } /* les trois arbres de talents cote a cote */
 </style>
 
 <!-- Styles sp-* non scopes : les blocs Talents et Rotations (SpecTalents, SpecRotations) reprennent boutons, champs et puces -->

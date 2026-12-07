@@ -275,8 +275,9 @@ export const talentBuilds = pgTable('talent_builds', {
   points: jsonb('points').$type<Record<string, number>>().notNull(),
   notes: text('notes'),
   featured: boolean('featured').notNull().default(false), // mis en avant par un officier
-  authorId: text('author_id').notNull(),
+  authorId: text('author_id').notNull(), // « wowhead » pour les builds importes des guides
   authorName: text('author_name').notNull(),
+  sourceUrl: text('source_url'), // guide d'ou vient le build importe
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow()
 }, t => [index('talent_builds_class_spec').on(t.className, t.specSlug)])
@@ -297,6 +298,7 @@ export const rotations = pgTable('rotations', {
   featured: boolean('featured').notNull().default(false),
   authorId: text('author_id').notNull(),
   authorName: text('author_name').notNull(),
+  sourceUrl: text('source_url'), // guide d'ou vient la rotation importee
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow()
 }, t => [index('rotations_class_spec').on(t.className, t.specSlug)])

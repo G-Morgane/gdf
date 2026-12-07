@@ -15,6 +15,22 @@ const total = computed(() => totalPoints(props.trees, points.value))
 const specName = (slug: string) => GUIDE_CLASSES[props.className]?.specs.find(s => s.slug === slug)?.name ?? slug
 const rank = (id: number) => points.value[id] ?? 0
 const rowsOf = (t: TalentTree) => Math.max(0, ...t.talents.map(x => x.row)) + 1
+/** Icone de chaque arbre (icones du jeu), en tete et en filigrane derriere les talents */
+const SPEC_ICONS: Record<string, string> = {
+  'WARRIOR/arms': 'ability_warrior_savageblow', 'WARRIOR/fury': 'ability_warrior_innerrage', 'WARRIOR/protection': 'ability_warrior_defensivestance',
+  'PALADIN/holy': 'spell_holy_holybolt', 'PALADIN/protection': 'spell_holy_devotionaura', 'PALADIN/retribution': 'spell_holy_auraoflight',
+  'HUNTER/beast-mastery': 'ability_hunter_beasttaming', 'HUNTER/marksmanship': 'ability_marksmanship', 'HUNTER/survival': 'ability_hunter_swiftstrike',
+  'ROGUE/assassination': 'ability_rogue_eviscerate', 'ROGUE/combat': 'ability_backstab', 'ROGUE/subtlety': 'ability_stealth',
+  'PRIEST/discipline': 'spell_holy_wordfortitude', 'PRIEST/holy': 'spell_holy_holybolt', 'PRIEST/shadow': 'spell_shadow_shadowwordpain',
+  'SHAMAN/elemental': 'spell_nature_lightning', 'SHAMAN/enhancement': 'spell_nature_lightningshield', 'SHAMAN/restoration': 'spell_nature_magicimmunity',
+  'MAGE/arcane': 'spell_holy_magicalsentry', 'MAGE/fire': 'spell_fire_firebolt02', 'MAGE/frost': 'spell_frost_frostbolt02',
+  'WARLOCK/affliction': 'spell_shadow_deathcoil', 'WARLOCK/demonology': 'spell_shadow_metamorphosis', 'WARLOCK/destruction': 'spell_shadow_rainoffire',
+  'DRUID/balance': 'spell_nature_starfall', 'DRUID/feral': 'ability_racial_bearform', 'DRUID/restoration': 'spell_nature_healingtouch'
+}
+const specIcon = (slug: string) => SPEC_ICONS[`${props.className}/${slug}`]
+/** Paliers debloques d'un arbre : 5 points par palier */
+const unlockedRows = (tree: TalentTree) => Math.floor(treePoints(tree, points.value) / POINTS_PER_ROW) + 1
+const classColor = computed(() => CLASS_COLORS[props.className] ?? '#c8a060')
 
 function state(tree: TalentTree, t: Talent) {
   const n = rank(t.id)
@@ -92,10 +108,14 @@ const tipLines = computed(() => {
 </script>
 
 <template>
-  <div class="tc">
+  <div class="tc" :style="{ '--cls': classColor }">
     <div class="tc-trees">
-      <section v-for="tree in trees" :key="tree.id" class="tc-tree">
+      <section
+        v-for="tree in trees" :key="tree.id" class="tc-tree" :class="{ 'is-main': treePoints(tree, points) && treePoints(tree, points) === Math.max(...trees.map(x => treePoints(x, points))) }"
+        :style="specIcon(tree.specSlug) ? { '--wm': `url(${itemIconUrl(specIcon(tree.specSlug)!)})` } : undefined"
+      >
         <header class="tc-head">
+          <img v-if="specIcon(tree.specSlug)" :src="itemIconUrl(specIcon(tree.specSlug)!, 'medium')" alt="" class="tc-spec-icon">
           <h3>{{ specName(tree.specSlug) }}</h3>
           <span class="tc-pts">{{ treePoints(tree, points) }}</span>
           <button v-if="!readonly && treePoints(tree, points)" type="button" class="tc-reset" title="Vider cet arbre" @click="resetTree(tree)">
@@ -103,6 +123,11 @@ const tipLines = computed(() => {
           </button>
         </header>
         <div class="tc-grid" :style="{ width: `${4 * STEP - GAP}px`, height: `${rowsOf(tree) * STEP - GAP}px` }">
+          <!-- Paliers : bande claire pour ceux qui sont debloques, points requis dans la marge -->
+          <span
+            v-for="r in rowsOf(tree)" :key="`r${r}`" class="tc-row" :class="{ 'is-open': r <= unlockedRows(tree) }"
+            :style="{ top: `${(r - 1) * STEP - GAP / 2}px`, height: `${STEP}px` }"
+          ><i>{{ (r - 1) * POINTS_PER_ROW }}</i></span>
           <span
             v-for="(a, k) in arrows(tree)" :key="`a${k}`" class="tc-arrow" :class="[a.head && `is-${a.head}`, { 'is-on': a.on }]"
             :style="{ left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` }"
@@ -121,8 +146,9 @@ const tipLines = computed(() => {
       </section>
     </div>
     <footer class="tc-foot">
-      <span>Points dépensés : <b>{{ total }}</b> / {{ MAX_TALENT_POINTS }}</span>
-      <span>Niveau requis : <b>{{ total ? total + 9 : 10 }}</b></span>
+      <span class="tc-chip"><UIcon name="i-game-icons-skills" class="size-4" /> <b>{{ trees.map(t => treePoints(t, points)).join(' / ') }}</b></span>
+      <span class="tc-chip">Points : <b>{{ total }}</b> / {{ MAX_TALENT_POINTS }}</span>
+      <span class="tc-chip">Niveau requis : <b>{{ total ? total + 9 : 10 }}</b></span>
       <span v-if="!readonly" class="tc-help">Clic : ajouter · clic droit ou Maj + clic : retirer</span>
     </footer>
 
@@ -146,47 +172,78 @@ const tipLines = computed(() => {
 </template>
 
 <style scoped>
-.tc-trees { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8rem; }
-/* Arbre sur ardoise sombre, comme la fenetre du jeu, pour que les icones ressortent sur le parchemin */
+.tc-trees { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.9rem; }
+/* Arbre peint sur le parchemin : lavis d'encre sepia, cadre trace a la plume, icone de la spe en filigrane */
 .tc-tree {
-  padding: 0.5rem 0.8rem 0.9rem; border-radius: 0.4rem; border: 2px solid #6b4a2a;
-  background: radial-gradient(ellipse at top, #3a2818, #1d130c 75%);
-  box-shadow: inset 0 0 18px rgb(0 0 0 / 0.6), 0 2px 4px rgb(40 20 8 / 0.4);
+  position: relative; isolation: isolate;
+  padding: 0.55rem 1.4rem 1rem 1.6rem; border-radius: 0.6rem;
+  border: 1.5px solid rgb(106 68 38 / 0.45);
+  background:
+    radial-gradient(ellipse 85% 55% at 50% 0%, color-mix(in srgb, var(--cls) 14%, transparent), transparent 70%),
+    radial-gradient(ellipse at 50% 45%, rgb(120 78 38 / 0.16), rgb(90 55 25 / 0.06) 75%);
+  box-shadow: inset 0 0 0 4px rgb(241 220 180 / 0.35), inset 0 0 0 5px rgb(106 68 38 / 0.2), inset 0 0 22px rgb(90 50 20 / 0.18);
+  transition: box-shadow 0.25s, border-color 0.25s;
 }
-.tc-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
-.tc-head h3 { font-family: 'Almendra', 'Alegreya', Georgia, serif; font-size: 1.1rem; font-weight: 700; color: #f1dcb4; }
-.tc-pts { margin-left: auto; font-family: 'Alegreya', Georgia, serif; font-size: 1.1rem; font-weight: 800; color: #e8c060; font-variant-numeric: tabular-nums; }
-.tc-reset { color: #c8ac80; opacity: 0.7; }
-.tc-reset:hover { opacity: 1; }
+.tc-tree::before {
+  content: ''; position: absolute; inset: 18% 12% 12%; z-index: -1; border-radius: 50%;
+  background: var(--wm) center / cover no-repeat; opacity: 0.13; filter: grayscale(1) sepia(1) contrast(1.2); mix-blend-mode: multiply;
+  mask-image: radial-gradient(circle, #000 30%, transparent 68%);
+}
+.tc-tree.is-main { border-color: color-mix(in srgb, var(--cls) 55%, #6b3424); box-shadow: inset 0 0 0 4px rgb(241 220 180 / 0.35), inset 0 0 0 5px color-mix(in srgb, var(--cls) 35%, transparent), inset 0 0 22px rgb(90 50 20 / 0.22); }
+.tc-head { display: flex; align-items: center; gap: 0.5rem; margin: 0 -0.6rem 0.75rem -0.8rem; padding-bottom: 0.4rem; border-bottom: 1px solid rgb(106 68 38 / 0.3); }
+.tc-spec-icon { width: 1.7rem; height: 1.7rem; border-radius: 50%; border: 2px solid #6b4a2a; box-shadow: 0 1px 2px rgb(60 30 10 / 0.5); }
+.tc-head h3 { font-family: 'Almendra', 'Alegreya', Georgia, serif; font-size: 1.2rem; font-weight: 700; color: #3a1f0f; }
+.tc-pts {
+  margin-left: auto; min-width: 1.9rem; padding: 0 0.4rem; border-radius: 9999px; text-align: center;
+  font-family: 'Alegreya', Georgia, serif; font-size: 1.05rem; font-weight: 800; color: #f1dcb4;
+  background: #6b3424; box-shadow: 0 1px 2px rgb(60 30 10 / 0.4); font-variant-numeric: tabular-nums;
+}
+.tc-reset { color: #6a4426; opacity: 0.7; }
+.tc-reset:hover { opacity: 1; color: #8b2a22; }
 .tc-grid { position: relative; margin: 0 auto; }
-.tc-talent { position: absolute; padding: 0; border-radius: 0.3rem; border: 2px solid #4a4038; background: #000; cursor: pointer; }
-.tc-talent img { width: 100%; height: 100%; border-radius: 0.15rem; }
-.tc-talent.is-locked img { filter: grayscale(1) brightness(0.5); }
-.tc-talent.is-available, .tc-talent.is-partial { border-color: #3fc23f; box-shadow: 0 0 5px rgb(63 194 63 / 0.45); }
-.tc-talent.is-maxed { border-color: #e8b740; box-shadow: 0 0 6px rgb(232 183 64 / 0.55); }
-.tc-talent:hover { filter: brightness(1.15); }
-.tc-talent:focus-visible { outline: 2px solid #f1dcb4; outline-offset: 2px; }
-.tc-rank {
-  position: absolute; right: -0.55rem; bottom: -0.55rem; padding: 0 0.25rem; border-radius: 0.2rem;
-  font-size: 0.68rem; font-weight: 700; line-height: 1.2; color: #9a9a9a; background: #120c08; border: 1px solid #4a4038;
-  font-variant-numeric: tabular-nums;
+/* Paliers : les rangees debloquees prennent un lavis plus soutenu, points requis dans la marge gauche */
+.tc-row { position: absolute; left: -1.25rem; right: -0.7rem; border-radius: 0.3rem; pointer-events: none; transition: background 0.25s; }
+.tc-row.is-open { background: linear-gradient(90deg, rgb(139 90 40 / 0.1), rgb(139 90 40 / 0.03)); }
+.tc-row i { position: absolute; left: 0.1rem; top: 50%; transform: translateY(-50%); font-family: 'Alegreya', Georgia, serif; font-size: 0.62rem; font-style: normal; font-weight: 700; color: rgb(106 68 38 / 0.45); }
+.tc-row.is-open i { color: #8b2a22; }
+.tc-talent {
+  position: absolute; z-index: 1; padding: 0; border-radius: 0.35rem; border: 2px solid #6b4a2a; background: #2a1a0e; cursor: pointer;
+  box-shadow: 0 1px 3px rgb(60 30 10 / 0.45); transition: transform 0.12s, box-shadow 0.2s, border-color 0.2s, opacity 0.2s;
 }
-.is-available .tc-rank, .is-partial .tc-rank { color: #5ee05e; border-color: #3fc23f; }
-.is-maxed .tc-rank { color: #f0c850; border-color: #e8b740; }
+.tc-talent img { width: 100%; height: 100%; border-radius: 0.2rem; }
+.tc-talent::after { content: ''; position: absolute; inset: 0; border-radius: 0.2rem; box-shadow: inset 0 0 0 1px rgb(255 240 210 / 0.15), inset 0 0 6px rgb(0 0 0 / 0.5); pointer-events: none; }
+/* Talent verrouille : estompe dans le papier, comme une gravure */
+.tc-talent.is-locked { border-color: rgb(106 68 38 / 0.45); background: transparent; box-shadow: none; opacity: 0.6; }
+.tc-talent.is-locked img { filter: grayscale(1) sepia(0.6) contrast(0.85) brightness(1.05); mix-blend-mode: multiply; }
+.tc-talent.is-available { border-color: #4f8f2f; box-shadow: 0 0 0 1px rgb(79 143 47 / 0.35), 0 1px 3px rgb(60 30 10 / 0.45); }
+.tc-talent.is-partial { border-color: #3f8a22; box-shadow: 0 0 6px rgb(63 138 34 / 0.55), 0 1px 3px rgb(60 30 10 / 0.45); }
+.tc-talent.is-maxed { border-color: #b8862e; box-shadow: 0 0 0 1px #e8c060, 0 0 8px rgb(184 134 46 / 0.6), 0 1px 3px rgb(60 30 10 / 0.45); }
+.tc-talent:not(.is-locked):hover { transform: translateY(-1px) scale(1.06); filter: brightness(1.1); }
+.tc-talent:focus-visible { outline: 2px solid #8b2a22; outline-offset: 2px; }
+.tc-rank {
+  position: absolute; z-index: 1; right: -0.6rem; bottom: -0.6rem; padding: 0 0.3rem; border-radius: 0.3rem;
+  font-family: 'Alegreya', Georgia, serif; font-size: 0.7rem; font-weight: 800; line-height: 1.25; color: #6a4426;
+  background: #f1e2c2; border: 1px solid rgb(106 68 38 / 0.5); box-shadow: 0 1px 2px rgb(60 30 10 / 0.35); font-variant-numeric: tabular-nums;
+}
+.is-available .tc-rank, .is-partial .tc-rank { color: #2f6a16; border-color: #4f8f2f; }
+.is-maxed .tc-rank { color: #f1dcb4; background: #8b5a1a; border-color: #6b4a1a; }
 .is-locked .tc-rank { opacity: 0; }
-/* Fleches de prerequis */
-.tc-arrow { position: absolute; background: #5a5048; border-radius: 1px; }
-.tc-arrow.is-on { background: #e8b740; }
+/* Fleches de prerequis : trait d'encre, dore une fois le prerequis rempli */
+.tc-arrow { position: absolute; background: rgb(106 68 38 / 0.4); border-radius: 2px; }
+.tc-arrow.is-on { background: linear-gradient(90deg, #8b5a1a, #c8962e, #8b5a1a); }
 .tc-arrow.is-down::after, .tc-arrow.is-right::after, .tc-arrow.is-left::after { content: ''; position: absolute; border: 6px solid transparent; }
-.tc-arrow.is-down::after { left: -4px; bottom: -8px; border-top: 7px solid #5a5048; border-bottom: 0; }
-.tc-arrow.is-right::after { top: -4px; right: -8px; border-left: 7px solid #5a5048; border-right: 0; }
-.tc-arrow.is-left::after { top: -4px; left: -8px; border-right: 7px solid #5a5048; border-left: 0; }
-.tc-arrow.is-on.is-down::after { border-top-color: #e8b740; }
-.tc-arrow.is-on.is-right::after { border-left-color: #e8b740; }
-.tc-arrow.is-on.is-left::after { border-right-color: #e8b740; }
-.tc-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3rem 1.4rem; margin-top: 0.6rem; font-size: 0.9rem; color: #5a3a1a; }
+.tc-arrow.is-down::after { left: -4px; bottom: -8px; border-top: 7px solid rgb(106 68 38 / 0.4); border-bottom: 0; }
+.tc-arrow.is-right::after { top: -4px; right: -8px; border-left: 7px solid rgb(106 68 38 / 0.4); border-right: 0; }
+.tc-arrow.is-left::after { top: -4px; left: -8px; border-right: 7px solid rgb(106 68 38 / 0.4); border-left: 0; }
+.tc-arrow.is-on.is-down::after { border-top-color: #b8862e; }
+.tc-arrow.is-on.is-right::after { border-left-color: #b8862e; }
+.tc-arrow.is-on.is-left::after { border-right-color: #b8862e; }
+.tc-foot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.4rem 0.6rem; margin-top: 0.7rem; font-size: 0.9rem; color: #5a3a1a; }
+.tc-chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.6rem; border-radius: 9999px; border: 1px solid rgb(106 68 38 / 0.35); background: rgb(120 80 40 / 0.08); }
 .tc-foot b { color: #3a1f0f; font-variant-numeric: tabular-nums; }
-.tc-help { font-style: italic; color: #6a4426; }
+.tc-help { width: 100%; text-align: center; font-size: 0.8rem; font-style: italic; color: #6a4426; }
+/* Petit ecran : l'arbre (grille en pixels) est reduit pour tenir dans le parchemin */
+@media (max-width: 560px) { .tc-tree { zoom: 0.8; } }
 /* Infobulle facon jeu */
 .tc-tip {
   position: fixed; z-index: 100; width: 18rem; padding: 0.5rem 0.65rem; pointer-events: none;

@@ -8,7 +8,7 @@
 type Step = { spellId: number, note?: string }
 type Rotation = {
   id: number, title: string, kind: string, opener: Step[], priority: Step[], notes: string | null, featured: boolean
-  authorId: string, authorName: string, createdAt: string
+  authorId: string, authorName: string, sourceUrl: string | null, createdAt: string
 }
 const props = defineProps<{ classSlug: string, specSlug: string, data: ClassData | null }>()
 const toast = useToast()
@@ -19,6 +19,12 @@ const { data: rotations, refresh } = useFetch<Rotation[]>('/api/rotations', {
 })
 const selectedId = ref<number | null>(null)
 const selected = computed(() => rotations.value.find(r => r.id === selectedId.value) ?? rotations.value[0] ?? null)
+// Rotations tirees des guides Wowhead (importees chaque semaine), a part de celles des membres
+const isGuide = (r: Rotation) => r.authorId === 'wowhead'
+const groups = computed(() => [
+  { key: 'guide', label: 'Tirées du guide Wowhead', items: rotations.value.filter(isGuide) },
+  { key: 'guild', label: 'Rotations de la guilde', items: rotations.value.filter(r => !isGuide(r)) }
+].filter(g => g.items.length))
 const spellById = computed(() => new Map((props.data?.spells ?? []).map(s => [s.id, s])))
 const spell = (id: number) => spellById.value.get(id) ?? { id, name: 'Sort inconnu', icon: 'inv_misc_questionmark', level: 0 }
 const spellUrl = (id: number) => `https://www.wowhead.com/forever/fr/spell=${id}`
@@ -93,16 +99,20 @@ async function toggleFeatured(r: Rotation) {
         Pas encore de rotation pour cette spé. Ouverture, sorts par ordre de priorité, et quand les lancer :
         <button type="button" class="underline" @click="start()">écris la première</button>.
       </p>
-      <div v-else class="tb-list">
-        <button
-          v-for="r in rotations" :key="r.id" type="button" class="tb-build" :class="{ 'is-on': selected?.id === r.id }"
-          @click="selectedId = r.id"
-        >
-          <UIcon v-if="r.featured" name="i-game-icons-round-star" class="size-3.5 text-[#b8860b]" title="Mise en avant par un officier" />
-          <span class="tb-title">{{ r.title }}</span>
-          <span class="tb-kind">{{ ROTATION_KINDS[r.kind as RotationKind] ?? r.kind }}</span>
-        </button>
-      </div>
+      <template v-else>
+        <div v-for="g in groups" :key="g.key" class="tb-group">
+          <p class="tb-group-label">{{ g.label }}</p>
+          <div class="tb-list">
+            <button
+              v-for="r in g.items" :key="r.id" type="button" class="tb-build" :class="{ 'is-on': selected?.id === r.id }"
+              @click="selectedId = r.id"
+            >
+              <UIcon v-if="r.featured" name="i-game-icons-round-star" class="size-3.5 text-[#b8860b]" title="Mise en avant par un officier" />
+              <span class="tb-title">{{ r.title }}</span>
+            </button>
+          </div>
+        </div>
+      </template>
 
       <div v-if="selected" class="rt-view">
         <template v-if="selected.opener.length">
@@ -131,7 +141,11 @@ async function toggleFeatured(r: Rotation) {
         </template>
         <p v-if="selected.notes" class="tb-notes mt-2">{{ selected.notes }}</p>
         <p class="sp-meta">
-          Rotation de {{ selected.authorName }}, {{ timeAgo(selected.createdAt) }}
+          <template v-if="isGuide(selected)">
+            Rotation du guide Wowhead, importée {{ timeAgo(selected.createdAt) }}
+            <template v-if="selected.sourceUrl">· <a :href="selected.sourceUrl" target="_blank" rel="noopener">lire le guide (anglais)</a></template>
+          </template>
+          <template v-else>Rotation de {{ selected.authorName }}, {{ timeAgo(selected.createdAt) }}</template>
           <template v-if="canEdit(selected)">
             · <button type="button" @click="start(selected)">modifier</button>
             · <button type="button" @click="remove(selected)">supprimer</button>
@@ -213,7 +227,11 @@ async function toggleFeatured(r: Rotation) {
 .tb-kind { padding: 0 0.35rem; border-radius: 9999px; font-size: 0.7rem; font-weight: 700; color: #5a3a1a; background: rgb(120 70 30 / 0.14); }
 .tb-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .tb-notes { white-space: pre-line; font-size: 0.95rem; line-height: 1.4; color: #3a1f0f; }
+.tb-group + .tb-group { margin-top: 0.6rem; }
+.tb-group-label { margin-top: 0.2rem; font-family: 'Alegreya', Georgia, serif; font-size: 0.82rem; font-style: italic; font-weight: 700; color: #6a4426; }
 .rt-view { margin-top: 0.4rem; }
+.rt-view .sp-meta a { text-decoration: underline; }
+.rt-view .sp-meta a:hover { color: #8b2a22; }
 .rt-h { margin-top: 0.7rem; font-family: 'Alegreya', Georgia, serif; font-size: 1.05rem; font-weight: 800; color: #4a1f0e; }
 .rt-h .sp-note { font-weight: 400; }
 /* Ouverture : les icones a la suite, reliees par une fleche */

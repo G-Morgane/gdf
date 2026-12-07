@@ -46,6 +46,8 @@ export default defineNuxtConfig({
       '0 */6 * * *': ['sync:blizzard'],
       '*/30 * * * *': ['sync:wcl'],
       '0 5 * * 1': ['sync:wowhead'], // listes BiS : une fois par semaine suffit
+      '30 4 * * 1': ['sync:wowhead-talents'], // builds de talents des guides : idem
+      '30 4 * * 2': ['sync:wowhead-rotations'], // rotations des guides : idem
       '20 * * * *': ['sync:wowhead-items'] // fiches d'objets : quelques dizaines par heure, seulement les nouvelles
     }
   }

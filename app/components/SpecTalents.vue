@@ -6,7 +6,7 @@
  */
 type Build = {
   id: number, title: string, kind: string, points: Record<string, number>, notes: string | null, featured: boolean
-  authorId: string, authorName: string, createdAt: string
+  authorId: string, authorName: string, sourceUrl: string | null, createdAt: string
 }
 const props = defineProps<{ classSlug: string, specSlug: string, className: string, data: ClassData | null }>()
 const toast = useToast()
@@ -16,6 +16,12 @@ const { data: builds, refresh } = useFetch<Build[]>('/api/talent-builds', {
   query: computed(() => ({ classe: props.classSlug, spe: props.specSlug })), default: () => []
 })
 const selectedId = ref<number | null>(null)
+// Builds tires des guides Wowhead (importes chaque semaine), a part de ceux des membres
+const isGuide = (b: Build) => b.authorId === 'wowhead'
+const groups = computed(() => [
+  { key: 'guide', label: 'Conseillés par le guide Wowhead', items: builds.value.filter(isGuide) },
+  { key: 'guild', label: 'Builds de la guilde', items: builds.value.filter(b => !isGuide(b)) }
+].filter(g => g.items.length))
 const selected = computed(() => builds.value.find(b => b.id === selectedId.value) ?? builds.value[0] ?? null)
 
 // Composition : nouveau build (id null) ou modification ; sans aucun build, le calculateur est directement a remplir
@@ -88,17 +94,22 @@ async function toggleFeatured(b: Build) {
     <p v-if="!data" class="sp-note">Les arbres de talents ne sont pas encore importés.</p>
     <template v-else>
       <!-- Builds enregistres -->
-      <div v-if="builds.length && !editing" class="tb-list">
-        <button
-          v-for="b in builds" :key="b.id" type="button" class="tb-build" :class="{ 'is-on': selected?.id === b.id }"
-          @click="selectedId = b.id"
-        >
-          <UIcon v-if="b.featured" name="i-game-icons-round-star" class="size-3.5 text-[#b8860b]" title="Mis en avant par un officier" />
-          <span class="tb-title">{{ b.title }}</span>
-          <span class="tb-kind">{{ BUILD_KINDS[b.kind as BuildKind] ?? b.kind }}</span>
-          <span class="tb-split">{{ split(b.points) }}</span>
-        </button>
-      </div>
+      <template v-if="builds.length && !editing">
+        <div v-for="g in groups" :key="g.key" class="tb-group">
+          <p class="tb-group-label">{{ g.label }}</p>
+          <div class="tb-list">
+            <button
+              v-for="b in g.items" :key="b.id" type="button" class="tb-build" :class="{ 'is-on': selected?.id === b.id }"
+              @click="selectedId = b.id"
+            >
+              <UIcon v-if="b.featured" name="i-game-icons-round-star" class="size-3.5 text-[#b8860b]" title="Mis en avant par un officier" />
+              <span class="tb-title">{{ b.title }}</span>
+              <span v-if="!isGuide(b)" class="tb-kind">{{ BUILD_KINDS[b.kind as BuildKind] ?? b.kind }}</span>
+              <span class="tb-split">{{ split(b.points) }}</span>
+            </button>
+          </div>
+        </div>
+      </template>
 
       <!-- Formulaire de composition -->
       <form v-if="editing" class="tb-form" @submit.prevent="save">
@@ -139,7 +150,11 @@ async function toggleFeatured(b: Build) {
       <div v-else-if="selected" class="tb-view">
         <p v-if="selected.notes" class="tb-notes">{{ selected.notes }}</p>
         <p class="sp-meta">
-          Build de {{ selected.authorName }}, {{ timeAgo(selected.createdAt) }}
+          <template v-if="isGuide(selected)">
+            Build du guide Wowhead, importé {{ timeAgo(selected.createdAt) }}
+            <template v-if="selected.sourceUrl">· <a :href="selected.sourceUrl" target="_blank" rel="noopener">lire le guide (anglais)</a></template>
+          </template>
+          <template v-else>Build de {{ selected.authorName }}, {{ timeAgo(selected.createdAt) }}</template>
           · <button type="button" @click="start(undefined, selected)">repartir de ce build</button>
           <template v-if="canEdit(selected)">
             · <button type="button" @click="start(selected)">modifier</button>
@@ -154,6 +169,8 @@ async function toggleFeatured(b: Build) {
 
 <style scoped>
 .sp-subtitle .sp-btn { margin-left: 0.2rem; padding: 0.2rem 0.6rem; font-size: 0.85rem; }
+.tb-group + .tb-group { margin-top: 0.6rem; }
+.tb-group-label { margin-top: 0.2rem; font-family: 'Alegreya', Georgia, serif; font-size: 0.82rem; font-style: italic; font-weight: 700; color: #6a4426; }
 .tb-list { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.3rem; }
 .tb-build {
   display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.6rem; border-radius: 0.35rem;
@@ -166,5 +183,7 @@ async function toggleFeatured(b: Build) {
 .tb-split { font-size: 0.8rem; color: #6a4426; font-variant-numeric: tabular-nums; }
 .tb-form { display: grid; gap: 0.5rem; margin-top: 0.5rem; }
 .tb-view { margin-top: 0.6rem; }
+.tb-view .sp-meta a { text-decoration: underline; }
+.tb-view .sp-meta a:hover { color: #8b2a22; }
 .tb-notes { white-space: pre-line; font-size: 0.95rem; line-height: 1.4; color: #3a1f0f; }
 </style>

@@ -1,11 +1,12 @@
 /**
  * Taches planifiees sur Vercel. L'offre gratuite n'autorise qu'un passage par jour et par cron : deux crons
- * (matin et soir) font les memes synchros, et le soir du lundi ajoute les listes BiS Wowhead.
+ * (matin et soir) font les memes synchros. Les imports des guides Wowhead (environ 2 minutes chacun) sont
+ * repartis pour rester sous la limite de duree : lundi matin les talents, lundi soir les listes BiS, mardi matin les rotations.
  * Vercel appelle ces routes avec « Authorization: Bearer CRON_SECRET ». En local, les scheduledTasks de nuxt.config font ce travail.
  */
 const DAILY = ['sync:raidhelper', 'sync:blizzard', 'sync:wcl', 'sync:wowhead-items']
 const SCHEDULES: Record<string, () => string[]> = {
-  morning: () => DAILY,
+  morning: () => ({ 1: ['sync:wowhead-talents'], 2: ['sync:wowhead-rotations'] } as Record<number, string[]>)[new Date().getUTCDay()]?.concat(DAILY) ?? DAILY,
   evening: () => new Date().getUTCDay() === 1 ? ['sync:wowhead', ...DAILY] : DAILY
 }
 

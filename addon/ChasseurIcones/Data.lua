@@ -18,6 +18,7 @@ ns.SPELLS = {
   [1130] = "marque-du-chasseur", -- Marque du chasseur
   [1543] = "fusee-eclairante", -- Fusée éclairante
   [34477] = "detournement", -- Détournement
+  [1293527] = "invocation-de-faucon", -- Invocation de faucon
   [1978] = "morsure-de-serpent", -- Morsure de serpent
   [3043] = "piqure-de-scorpide", -- Piqûre de scorpide
   [3034] = "morsure-de-vipere", -- Morsure de vipère
@@ -54,6 +55,11 @@ ns.SPELLS = {
   [1462] = "connaissance-des-betes", -- Connaissance des bêtes
   [1002] = "oeil-de-la-bete", -- Œil de la bête
   [1513] = "effrayer-une-bete", -- Effrayer une bête
+  [2649] = "grondement", -- Grondement
+  [17253] = "morsure", -- Morsure
+  [16827] = "griffe", -- Griffe
+  [23099] = "celerite", -- Célérité
+  [20580] = "camouflage-dans-l-ombre", -- Camouflage dans l'ombre
   [1494] = "pistage-betes", -- Pistage des bêtes
   [19883] = "pistage-humanoides", -- Pistage des humanoïdes
   [19884] = "pistage-morts-vivants", -- Pistage des morts-vivants
@@ -62,4 +68,21 @@ ns.SPELLS = {
   [19878] = "pistage-demons", -- Pistage des démons
   [19882] = "pistage-geants", -- Pistage des géants
   [19879] = "pistage-draconiens", -- Pistage des draconiens
+}
+-- Sorts reperes directement par leur nom localise (sans id fiable)
+ns.NAMES = {
+  ["Sabre-de-l'aube rayé"] = "sabre-de-l-aube-raye", -- Sabre-de-l'aube rayé (monture)
+  ["Sabre-de-l’aube rayé"] = "sabre-de-l-aube-raye", -- Sabre-de-l'aube rayé (monture)
+  ["Invocation de Sabre-de-l'aube rayé"] = "sabre-de-l-aube-raye", -- Sabre-de-l'aube rayé (monture)
+}
+-- Ordres de la barre du familier (jetons de GetPetActionInfo, pas des sorts)
+ns.PET_TOKENS = {
+  PET_ACTION_ATTACK = "familier-attaque", -- Attaque (familier)
+  PET_ACTION_FOLLOW = "familier-suivre", -- Suis (familier)
+  PET_ACTION_WAIT = "familier-reste", -- Reste (familier)
+  PET_MODE_DEFENSIVE = "familier-defensif", -- Défensif (familier)
+  PET_MODE_DEFENSIVEASSIST = "familier-defensif", -- Défensif (familier)
+  PET_MODE_PASSIVE = "familier-passif", -- Passif (familier)
+  PET_MODE_ASSIST = "familier-aide", -- Aide (familier, clients récents)
+  PET_MODE_AGGRESSIVE = "familier-agressif", -- Agressif (familier)
 }

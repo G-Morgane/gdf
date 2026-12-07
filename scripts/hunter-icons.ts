@@ -34,7 +34,9 @@ const P: Record<string, Palette> = {
 }
 
 // id = rang 1 du sort (le nom localise sert ensuite pour tous les rangs), fichier, silhouette, palette, badge eventuel
-type Spell = { id: number, file: string, label: string, glyph: string, pal: keyof typeof P, badge?: string }
+// id : sort (rang 1) ; token : ordre de la barre du familier (PET_ACTION_ATTACK...), sans id de sort
+// names : noms exacts du sort quand on n'a pas d'id fiable (sort ou monture propre a Forever)
+type Spell = { id?: number, token?: string, names?: string[], alias?: string[], file: string, label: string, glyph: string, pal: keyof typeof P, badge?: string }
 const SPELLS: Spell[] = [
   // Tirs
   { id: 75, file: 'tir-automatique', label: 'Tir automatique', glyph: 'pocket-bow', pal: 'tir' },
@@ -53,6 +55,7 @@ const SPELLS: Spell[] = [
   { id: 1130, file: 'marque-du-chasseur', label: 'Marque du chasseur', glyph: 'targeted', pal: 'sang' },
   { id: 1543, file: 'fusee-eclairante', label: 'Fusée éclairante', glyph: 'cross-flare', pal: 'feu' },
   { id: 34477, file: 'detournement', label: 'Détournement', glyph: 'branch-arrow', pal: 'arcane' },
+  { id: 1293527, file: 'invocation-de-faucon', label: 'Invocation de faucon', glyph: 'eagle-emblem', pal: 'arcane' }, // sort propre a Forever, id du rang 4
   // Piqures
   { id: 1978, file: 'morsure-de-serpent', label: 'Morsure de serpent', glyph: 'sand-snake', pal: 'poison' },
   { id: 3043, file: 'piqure-de-scorpide', label: 'Piqûre de scorpide', glyph: 'scorpion-tail', pal: 'poison' },
@@ -94,6 +97,21 @@ const SPELLS: Spell[] = [
   { id: 1462, file: 'connaissance-des-betes', label: 'Connaissance des bêtes', glyph: 'owl', pal: 'piste' },
   { id: 1002, file: 'oeil-de-la-bete', label: 'Œil de la bête', glyph: 'raven', pal: 'arcane' },
   { id: 1513, file: 'effrayer-une-bete', label: 'Effrayer une bête', glyph: 'boar-tusks', pal: 'acier' },
+  // Barre du familier : ordres et techniques du familier
+  { token: 'PET_ACTION_ATTACK', file: 'familier-attaque', label: 'Attaque (familier)', glyph: 'lion', pal: 'sang' },
+  { token: 'PET_ACTION_FOLLOW', file: 'familier-suivre', label: 'Suis (familier)', glyph: 'paw-print', pal: 'piste' },
+  { token: 'PET_ACTION_WAIT', file: 'familier-reste', label: 'Reste (familier)', glyph: 'sitting-dog', pal: 'or' },
+  { token: 'PET_MODE_DEFENSIVE', alias: ['PET_MODE_DEFENSIVEASSIST'], file: 'familier-defensif', label: 'Défensif (familier)', glyph: 'round-shield', pal: 'acier' },
+  { token: 'PET_MODE_PASSIVE', file: 'familier-passif', label: 'Passif (familier)', glyph: 'night-sleep', pal: 'aspect' },
+  { token: 'PET_MODE_ASSIST', file: 'familier-aide', label: 'Aide (familier, clients récents)', glyph: 'bow-arrow', pal: 'tir' },
+  { token: 'PET_MODE_AGGRESSIVE', file: 'familier-agressif', label: 'Agressif (familier)', glyph: 'bestial-fangs', pal: 'sang' },
+  { id: 2649, file: 'grondement', label: 'Grondement', glyph: 'wolf-howl', pal: 'or' },
+  { id: 17253, file: 'morsure', label: 'Morsure', glyph: 'fangs', pal: 'bete' },
+  { id: 16827, file: 'griffe', label: 'Griffe', glyph: 'claw-slashes', pal: 'or' },
+  { id: 23099, file: 'celerite', label: 'Célérité', glyph: 'run', pal: 'aspect' },
+  // Race et montures
+  { id: 20580, file: 'camouflage-dans-l-ombre', label: "Camouflage dans l'ombre", glyph: 'hood', pal: 'arcane' },
+  { names: ["Sabre-de-l'aube rayé", "Sabre-de-l’aube rayé", "Invocation de Sabre-de-l'aube rayé"], file: 'sabre-de-l-aube-raye', label: "Sabre-de-l'aube rayé (monture)", glyph: 'saber-toothed-cat-head', pal: 'or' },
   // Pistage
   { id: 1494, file: 'pistage-betes', label: 'Pistage des bêtes', glyph: 'paw-print', pal: 'piste', badge: 'footprint' },
   { id: 19883, file: 'pistage-humanoides', label: 'Pistage des humanoïdes', glyph: 'human-target', pal: 'piste', badge: 'footprint' },
@@ -209,7 +227,15 @@ const lua = [
   '-- Id du rang 1 de chaque sort -> fichier dans Icons\\ (le nom localise du sort couvre ensuite tous ses rangs).',
   'local _, ns = ...',
   'ns.SPELLS = {',
-  ...SPELLS.map(s => `  [${s.id}] = "${s.file}", -- ${s.label}`),
+  ...SPELLS.filter(s => s.id).map(s => `  [${s.id}] = "${s.file}", -- ${s.label}`),
+  '}',
+  '-- Sorts reperes directement par leur nom localise (sans id fiable)',
+  'ns.NAMES = {',
+  ...SPELLS.filter(s => s.names).flatMap(s => s.names!.map(n => `  ["${n}"] = "${s.file}", -- ${s.label}`)),
+  '}',
+  '-- Ordres de la barre du familier (jetons de GetPetActionInfo, pas des sorts)',
+  'ns.PET_TOKENS = {',
+  ...SPELLS.filter(s => s.token).flatMap(s => [s.token!, ...(s.alias ?? [])].map(t => `  ${t} = "${s.file}", -- ${s.label}`)),
   '}',
   ''
 ].join('\n')
@@ -218,7 +244,7 @@ writeFileSync(join(OUT, 'Data.lua'), lua)
 // Planche d'apercu (ouvrable dans un navigateur)
 const cell = (s: Spell, i: number) => {
   const src = perso[s.file]
-    ? `art/${s.file}.png`
+    ? (existsSync(join(OUT, "art", `${s.file}-teinte.png`)) ? `art/${s.file}-teinte.png` : `art/${s.file}.png`)
     : `data:image/svg+xml;base64,${Buffer.from(svgs[i]!.replace(`width="${SIZE}" height="${SIZE}"`, 'width="96" height="96"')).toString('base64')}`
   return `<figure class="${perso[s.file] ? 'perso' : ''}"><img src="${src}"><figcaption>${s.label}</figcaption></figure>`
 }
@@ -226,7 +252,7 @@ writeFileSync(join(OUT, 'apercu.html'), `<!DOCTYPE html><html lang="fr"><head><m
 <style>body{background:#14110d;color:#e8dcc4;font:14px Georgia,serif;margin:24px}h1{font-weight:normal}
 main{display:grid;grid-template-columns:repeat(auto-fill,120px);gap:16px}figure{margin:0;text-align:center}
 img{width:96px;height:96px;border-radius:6px;box-shadow:0 2px 8px #000}figcaption{font-size:12px;margin-top:6px}.perso img{outline:2px solid #c9a24a}</style></head>
-<body><h1>Chasseur Icônes : ${SPELLS.length} sorts, ${Object.keys(perso).length} peints à la main (cadre doré)</h1><main>${SPELLS.map(cell).join('')}</main>
+<body><h1>Chasseur Icônes : ${SPELLS.length} sorts, ${SPELLS.filter(s => perso[s.file]).length} peints à la main (cadre doré)</h1><main>${SPELLS.map(cell).join('')}</main>
 <p>Silhouettes : game-icons.net (Lorc, Delapouite et contributeurs), CC BY 3.0.</p></body></html>`)
 
 console.log(`${SPELLS.length} icones ecrites dans ${join(OUT, 'Icons')}`)

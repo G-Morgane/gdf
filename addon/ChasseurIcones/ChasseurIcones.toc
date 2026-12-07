@@ -1,9 +1,11 @@
 ## Interface: 16001, 110200
 ## Title: Chasseur Icones
-## Notes: Pack d'icones peintes pour les sorts du chasseur : barres d'action, grimoire, buffs et debuffs.
+## Notes: Pack d'icones peintes pour les sorts du chasseur (barres, grimoire, auras) et suivi des faucons invoques.
 ## Author: Ma guilde
 ## Version: 0.1.0
 ## SavedVariables: ChasseurIconesDB
 
 Data.lua
 ChasseurIcones.lua
+Faucons.lua
+Ornements.lua

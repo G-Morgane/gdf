@@ -6,6 +6,11 @@
  * Usage : bun scripts/hunter-icons-slice.ts <planche.png|webp|jpg> <colonnes>x<lignes> <fichier1,fichier2,...>
  *   les fichiers (sans .tga, noms de SORTS.md) se lisent de gauche a droite puis de haut en bas
  * Exemple : bun scripts/hunter-icons-slice.ts planche.webp 3x2 tir-des-arcanes,morsure-de-serpent,visee,...
+ *
+ * --zoom=fichier:0.85 : reduit le dessin de cette case et le cale en bas (la barre d'action rogne ~8 % de chaque bord :
+ *   utile quand une tete touche le haut). Le vide est rempli par la case elle-meme, agrandie et floutee. Repetable.
+ * --detoure : pour un dessin de forme libre (medaillon...) sur fond blanc. Le blanc relie au bord devient transparent,
+ * rien n'est rogne et le dessin est centre dans un carre. Les noms peuvent alors etre hors de la liste des sorts.
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { basename, extname, join } from 'node:path'
@@ -13,16 +18,21 @@ import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
 const OUT = join(import.meta.dir, '..', 'addon', 'ChasseurIcones')
-const SIZE = 128
 const INSET = 0.045 // part du cote retiree de chaque bord
 
-const [src, grid, list] = process.argv.slice(2)
-if (!src || !grid || !list) { console.error('Usage : bun scripts/hunter-icons-slice.ts <planche> <cols>x<lignes> <f1,f2,...>'); process.exit(1) }
+const args = process.argv.slice(2)
+// --taille=256 : cote du TGA (puissance de 2), pour un ornement plus grand qu'une icone
+const SIZE = Number(args.find(a => a.startsWith("--taille="))?.slice(9) ?? 128)
+if (![64, 128, 256, 512].includes(SIZE)) throw new Error("--taille : 64, 128, 256 ou 512")
+const DETOURE = args.includes('--detoure')
+const ZOOM: Record<string, number> = Object.fromEntries(args.filter(a => a.startsWith('--zoom=')).map(a => { const [f, z] = a.slice(7).split(':'); return [f!, Number(z)] }))
+const [src, grid, list] = args.filter(a => !a.startsWith('--'))
+if (!src || !grid || !list) { console.error('Usage : bun scripts/hunter-icons-slice.ts <planche> <cols>x<lignes> <f1,f2,...> [--detoure]'); process.exit(1) }
 const [cols, rows] = grid.split('x').map(Number) as [number, number]
 const files = list.split(',').map(f => f.trim().replace(/\.tga$/, '')).filter(Boolean)
 if (files.length > cols * rows) throw new Error(`${files.length} fichiers pour ${cols * rows} cases`)
 const known = new Set([...readFileSync(join(OUT, 'Data.lua'), 'utf8').matchAll(/= "([^"]+)"/g)].map(m => m[1]))
-for (const f of files) if (!known.has(f)) throw new Error(`Fichier inconnu de Data.lua : ${f}`)
+for (const f of files) if (!known.has(f) && !DETOURE) throw new Error(`Fichier inconnu de Data.lua : ${f}`)
 
 const mime = { '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg' }[extname(src).toLowerCase()]
 if (!mime) throw new Error('Format de planche non gere (png, webp, jpg)')
@@ -32,7 +42,31 @@ const work = join(tmpdir(), `chasseur-decoupe-${process.pid}`)
 mkdirSync(work, { recursive: true })
 const page = join(work, 'decoupe.html')
 writeFileSync(page, `<html><body><pre id="o">attente</pre><script>
-const COLS = ${cols}, ROWS = ${rows}, SIZE = ${SIZE}, INSET = ${INSET};
+const COLS = ${cols}, ROWS = ${rows}, SIZE = ${SIZE}, INSET = ${INSET}, DETOURE = ${DETOURE}, ZOOMS = ${JSON.stringify(files.map(f => ZOOM[f] ?? 1))};
+// Rend transparent le fond clair (ou deja transparent) relie au bord de l'image (remplissage par diffusion), avec un liseré adouci
+function detoure(x, W, H) {
+  const im = x.getImageData(0, 0, W, H), d = im.data;
+  const light = k => { const r = d[k], g = d[k + 1], b = d[k + 2]; if (d[k + 3] < 24) return true; return Math.min(r, g, b) > 228 && Math.max(r, g, b) - Math.min(r, g, b) < 28 };
+  const seen = new Uint8Array(W * H), stack = [];
+  for (let i = 0; i < W; i++) stack.push(i, (H - 1) * W + i);
+  for (let y = 0; y < H; y++) stack.push(y * W, y * W + W - 1);
+  while (stack.length) {
+    const p = stack.pop();
+    if (seen[p] || !light(p * 4)) continue;
+    seen[p] = 1; d[p * 4 + 3] = 0;
+    const px = p % W;
+    if (px > 0) stack.push(p - 1); if (px < W - 1) stack.push(p + 1);
+    if (p >= W) stack.push(p - W); if (p < W * (H - 1)) stack.push(p + W);
+  }
+  // Liseré : les pixels opaques qui touchent la transparence passent a demi
+  for (let p = W; p < W * (H - 1); p++) {
+    if (seen[p]) continue;
+    const n = seen[p - 1] + seen[p + 1] + seen[p - W] + seen[p + W];
+    if (n) d[p * 4 + 3] = 255 - n * 50;
+  }
+  x.putImageData(im, 0, 0);
+  return seen;
+}
 // Plages sombres d'un profil de luminosite : les cases, separees par le fond clair
 function runs(profile, want) {
   const sorted = [...profile].sort((a, b) => a - b);
@@ -51,17 +85,48 @@ img.onload = () => {
     const x = c.getContext('2d'); x.drawImage(img, 0, 0);
     const d = x.getImageData(0, 0, W, H).data;
     const colP = new Array(W).fill(0), rowP = new Array(H).fill(0);
-    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const k = (y * W + i) * 4; const l = d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11; colP[i] += l / H; rowP[y] += l / W }
-    const cr = runs(colP, COLS), rr = runs(rowP, ROWS);
-    const out = [];
-    for (const [y0, y1] of rr) for (const [x0, x1] of cr) {
-      const side = Math.min(x1 - x0, y1 - y0), pad = side * INSET, s = side - 2 * pad;
-      const sx = (x0 + x1) / 2 - s / 2, sy = (y0 + y1) / 2 - s / 2;
+    const seen = DETOURE ? detoure(x, W, H) : null;
+    // Profil : luminosite, ou en detourage la part de fond (le fond transparent fait 255, le dessin moins)
+    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) {
+      const p = y * W + i, k = p * 4;
+      const l = seen ? seen[p] * 255 : d[k] * .3 + d[k + 1] * .59 + d[k + 2] * .11;
+      colP[i] += l / H; rowP[y] += l / W;
+    }
+    if (seen) {
+      // Detourage : une colonne (ligne) appartient au dessin des qu'elle en contient un pixel, meme un trait fin
+      const cOn = new Array(W).fill(0), rOn = new Array(H).fill(0);
+      for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) if (!seen[y * W + i]) { cOn[i] = 1; rOn[y] = 1 }
+      for (let i = 0; i < W; i++) colP[i] = cOn[i] ? 0 : 255;
+      for (let y = 0; y < H; y++) rowP[y] = rOn[y] ? 0 : 255;
+    }
+    let cr = runs(colP, COLS), rr = runs(rowP, ROWS);
+    if (DETOURE) {
+      // Les ornements fins debordent des plages sombres : chaque case va jusqu'au milieu des espaces voisins,
+      // puis se resserre sur ses pixels opaques
+      const widen = (r, n) => r.map((v, i) => [i ? (r[i - 1][1] + v[0]) >> 1 : 0, i < r.length - 1 ? (v[1] + r[i + 1][0]) >> 1 : n - 1]);
+      cr = widen(cr, W); rr = widen(rr, H);
+    }
+    const out = []; let n = 0;
+    for (const [Y0, Y1] of rr) for (const [X0, X1] of cr) {
+      let sx, sy, s;
+      if (DETOURE) {
+        let x0 = X1, x1 = X0, y0 = Y1, y1 = Y0;
+        for (let y = Y0; y <= Y1; y++) for (let i = X0; i <= X1; i++) if (!seen[y * W + i]) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y }
+        s = Math.max(x1 - x0, y1 - y0) * 1.02; sx = (x0 + x1) / 2 - s / 2; sy = (y0 + y1) / 2 - s / 2;
+      } else {
+        const side = Math.min(X1 - X0, Y1 - Y0), pad = side * INSET;
+        s = side - 2 * pad; sx = (X0 + X1) / 2 - s / 2; sy = (Y0 + Y1) / 2 - s / 2;
+      }
       // Reduction en deux temps, plus douce qu'un seul saut
       const m = document.createElement('canvas'); m.width = m.height = SIZE * 2;
-      const mx = m.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(img, sx, sy, s, s, 0, 0, SIZE * 2, SIZE * 2);
+      const mx = m.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(c, sx, sy, s, s, 0, 0, SIZE * 2, SIZE * 2);
       const f = document.createElement('canvas'); f.width = f.height = SIZE;
-      const fx = f.getContext('2d'); fx.imageSmoothingQuality = 'high'; fx.drawImage(m, 0, 0, SIZE, SIZE);
+      const fx = f.getContext('2d'); fx.imageSmoothingQuality = 'high'; const z = ZOOMS[n++] ?? 1;
+      if (z < 1) {
+        // Fond : la case agrandie et floutee ; dessus, la case reduite, calee en bas et centree
+        fx.filter = 'blur(6px)'; fx.drawImage(m, -SIZE * .1, -SIZE * .1, SIZE * 1.2, SIZE * 1.2); fx.filter = 'none';
+        fx.drawImage(m, SIZE * (1 - z) / 2, SIZE * (1 - z), SIZE * z, SIZE * z);
+      } else fx.drawImage(m, 0, 0, SIZE, SIZE);
       const p = fx.getImageData(0, 0, SIZE, SIZE).data;
       let b = ''; for (let k = 0; k < p.length; k += 8192) b += String.fromCharCode.apply(null, p.subarray(k, k + 8192));
       out.push({ px: btoa(b), png: f.toDataURL('image/png'), box: [Math.round(sx), Math.round(sy), Math.round(s)] });
@@ -90,7 +155,7 @@ function tga(rgba: Buffer) {
   const h = Buffer.alloc(18)
   h[2] = 2; h.writeUInt16LE(SIZE, 12); h.writeUInt16LE(SIZE, 14); h[16] = 32; h[17] = 0x28
   const px = Buffer.alloc(rgba.length)
-  for (let i = 0; i < rgba.length; i += 4) { px[i] = rgba[i + 2]!; px[i + 1] = rgba[i + 1]!; px[i + 2] = rgba[i]!; px[i + 3] = 255 }
+  for (let i = 0; i < rgba.length; i += 4) { px[i] = rgba[i + 2]!; px[i + 1] = rgba[i + 1]!; px[i + 2] = rgba[i]!; px[i + 3] = rgba[i + 3]! }
   return Buffer.concat([h, px])
 }
 

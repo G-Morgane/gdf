@@ -30,13 +30,17 @@ local function auraInfo(unit, index, filter)
 end
 
 -- Nom localise -> chemin de l'icone peinte
-local byName, missing = {}, {}
+local byName, byTexture, missing = {}, {}, {}
 local function build()
-  wipe(byName); wipe(missing)
+  wipe(byName); wipe(byTexture); wipe(missing)
   for id, file in pairs(ns.SPELLS) do
     local name = spellName(id)
     if name then byName[name] = PATH .. file else missing[#missing + 1] = id end
+    -- Icone d'origine du sort : filet de securite pour les macros dont le sort n'est pas reconnu par son nom
+    local tex = spellTexture(id)
+    if tex then byTexture[tex] = PATH .. file end
   end
+  for name, file in pairs(ns.NAMES or {}) do byName[name] = PATH .. file end
 end
 build()
 
@@ -58,11 +62,45 @@ local function iconForAction(slot)
   if not slot or not HasAction(slot) then return end
   local kind, id = GetActionInfo(slot)
   if kind == "spell" then return iconForName(spellName(id)) end
-  if kind == "macro" and GetMacroSpell then
-    -- Seulement si la macro affiche l'icone du sort (« ? ») : une icone choisie a la main reste
-    local spell = GetMacroSpell(id)
-    if type(spell) == "string" then spell = select(7, GetSpellInfo(spell)) end
-    if spell and GetActionTexture(slot) == spellTexture(spell) then return iconForName(spellName(spell)) end
+  -- Monture posee depuis le journal des montures (clients qui l'ont)
+  if kind == "summonmount" and C_MountJournal and C_MountJournal.GetMountInfoByID then
+    local name, spellID = C_MountJournal.GetMountInfoByID(id)
+    return iconForName(name) or iconForName(spellName(spellID))
+  end
+  if kind == "macro" then
+    local name, spell = ns.macroSpell(id)
+    if not name then
+      local tex = GetActionTexture(slot)
+      return enabled() and tex and byTexture[tex] or nil
+    end
+    -- /chi macros perso : garder les icones choisies a la main (seules les macros « ? » changent)
+    if ChasseurIconesDB.macrosPerso and spell and GetActionTexture(slot) ~= spellTexture(spell) then return end
+    return iconForName(name)
+  end
+end
+
+-- Sort d'une macro : d'abord ce que le jeu en dit (GetMacroSpell suit les conditions [mod], [@cible]...),
+-- sinon lecture du texte : premier sort connu du pack apres /cast, /lancer, /use, /castsequence...
+local MACRO_CMDS = { cast = true, lancer = true, use = true, utiliser = true, castsequence = true, castrandom = true }
+function ns.macroSpell(index)
+  if GetMacroSpell then
+    local s = GetMacroSpell(index)
+    local name = type(s) == "number" and spellName(s) or (type(s) == "string" and s or nil)
+    if name and byName[name] then return name, type(s) == "number" and s or nil end
+  end
+  local body = GetMacroInfo and select(3, GetMacroInfo(index))
+  if not body then return end
+  for line in body:gmatch("[^\r\n]+") do
+    local cmd, rest = line:match("^%s*/(%a+)%s+(.+)$")
+    if cmd and MACRO_CMDS[cmd:lower()] then
+      for option in rest:gmatch("[^;]+") do
+        option = option:gsub("%b[]", ""):gsub("reset=%S+", "")
+        for item in option:gmatch("[^,]+") do
+          local n = item:gsub("%(.-%)", ""):gsub("^[%s!]+", ""):gsub("%s+$", "")
+          if byName[n] then return n end
+        end
+      end
+    end
   end
 end
 
@@ -127,6 +165,29 @@ end
 if SpellButton_UpdateButton then hooksecurefunc("SpellButton_UpdateButton", updateSpellButton) end
 local function refreshSpellbook()
   if SpellBookFrame and SpellBookFrame:IsShown() and SpellBookFrame_Update then SpellBookFrame_Update() end
+end
+
+-- Barre du familier ------------------------------------------------------------------------------------------------
+-- Ordres (Attaque, Suis...) reperes par leur jeton PET_ACTION_*, techniques (Morsure, Griffe...) par leur nom
+local function updatePetBar()
+  if not enabled() or not GetPetActionInfo then return end
+  for i = 1, NUM_PET_ACTION_SLOTS or 10 do
+    local b = _G["PetActionButton" .. i]
+    local icon = b and iconRegion(b)
+    local name = GetPetActionInfo(i)
+    if icon and name then
+      local token = ns.PET_TOKENS and ns.PET_TOKENS[name]
+      local tex = token and PATH .. token or byName[name]
+      if tex then icon:SetTexture(tex) end
+    end
+  end
+end
+if PetActionBar_Update then hooksecurefunc("PetActionBar_Update", updatePetBar) end
+if PetActionBar and PetActionBar.Update then hooksecurefunc(PetActionBar, "Update", updatePetBar) end
+local function refreshPetBar()
+  if PetActionBar_Update and PetActionBarFrame then PetActionBar_Update(PetActionBarFrame)
+  elseif PetActionBar and PetActionBar.Update then PetActionBar:Update() end
+  updatePetBar()
 end
 
 -- Buffs et debuffs -----------------------------------------------------------------------------------------------
@@ -197,14 +258,20 @@ f:RegisterEvent("ACTIONBAR_SLOT_CHANGED")
 f:RegisterEvent("ACTIONBAR_PAGE_CHANGED")
 f:RegisterEvent("UPDATE_BONUS_ACTIONBAR")
 f:RegisterEvent("UPDATE_MACROS")
+f:RegisterEvent("MODIFIER_STATE_CHANGED") -- macros a [mod] : le sort lance change avec Maj, Ctrl, Alt
 f:RegisterEvent("SPELLS_CHANGED")
 f:RegisterEvent("UNIT_AURA")
 f:RegisterEvent("PLAYER_TARGET_CHANGED")
+f:RegisterEvent("PET_BAR_UPDATE")
+f:RegisterEvent("UNIT_PET")
 if FocusFrame then f:RegisterEvent("PLAYER_FOCUS_CHANGED") end
 f:SetScript("OnEvent", function(_, event, arg)
   if event == "UNIT_AURA" then
     if AURA_FRAMES[arg] then later(arg) end
-  elseif event == "PLAYER_TARGET_CHANGED" then later("target")
+  elseif event == "PLAYER_TARGET_CHANGED" then later("target"); C_Timer.After(0, refreshButtons)
+  elseif event == "MODIFIER_STATE_CHANGED" then C_Timer.After(0, refreshButtons)
+  elseif event == "PET_BAR_UPDATE" or event == "UNIT_PET" then
+    C_Timer.After(0, updatePetBar) -- apres la mise a jour de Blizzard
   elseif event == "PLAYER_FOCUS_CHANGED" then later("focus")
   elseif event == "ACTIONBAR_SLOT_CHANGED" then
     C_Timer.After(0, refreshButtons)
@@ -219,6 +286,7 @@ end)
 local function refreshAll()
   refreshButtons()
   refreshSpellbook()
+  refreshPetBar()
   if BuffFrame_Update then BuffFrame_Update() end
   if TargetFrame and TargetFrame_UpdateAuras and UnitExists("target") then TargetFrame_UpdateAuras(TargetFrame) end
   refreshAuras()
@@ -230,7 +298,41 @@ SLASH_CHASSEURICONES1 = "/chi"
 SLASH_CHASSEURICONES2 = "/chasseuricones"
 SlashCmdList.CHASSEURICONES = function(msg)
   msg = (msg or ""):lower():match("^%s*(.-)%s*$")
-  if msg == "verif" then
+  local sub, rest = msg:match("^(%S+)%s*(.-)$")
+  if sub == "faucon" and ns.FauconCommand then
+    ns.FauconCommand(rest, say)
+  elseif (sub == "ornements" or sub == "griffons") and ns.OrnementCommand then
+    ns.OrnementCommand(rest, say)
+  elseif msg == "macros perso" or msg == "macros tout" then
+    ChasseurIconesDB.macrosPerso = msg == "macros perso"
+    refreshAll()
+    say(ChasseurIconesDB.macrosPerso and "macros : seules celles a icone « ? » changent." or "macros : toutes celles qui lancent un sort du pack changent.")
+  elseif msg == "macros" then
+    -- Diagnostic : chaque macro posee sur une barre, le sort trouve, et si l'icone est remplacee
+    local n = 0
+    for slot = 1, 180 do
+      local kind, id = GetActionInfo(slot)
+      if kind == "macro" then
+        n = n + 1
+        local mname = GetMacroInfo(id) or ("#" .. tostring(id))
+        local raw = GetMacroSpell and GetMacroSpell(id)
+        local found = ns.macroSpell(id)
+        say(("case %d « %s » : jeu=%s, trouve=%s, icone=%s, %s"):format(slot, mname, tostring(raw), tostring(found), tostring(GetActionTexture(slot)),
+          iconForAction(slot) and "|cff40ff40remplacee|r" or "|cffff6060inchangee|r"))
+      end
+    end
+    if n == 0 then say("aucune macro sur les barres.") end
+  elseif msg == "familier" then
+    -- Noms internes des cases de la barre du familier : pour reconnaitre un ordre que l'addon ne connait pas
+    for i = 1, NUM_PET_ACTION_SLOTS or 10 do
+      local name, a, b = GetPetActionInfo(i)
+      if name then
+        local tex = type(a) == "string" and a or (type(b) == "string" and b) or ""
+        local known = (ns.PET_TOKENS[name] or byName[name]) and "|cff40ff40ok|r" or "|cffff6060inconnu|r"
+        say(("case %d : %s %s %s"):format(i, name, tostring(tex), known))
+      end
+    end
+  elseif msg == "verif" then
     local n = 0
     for _ in pairs(byName) do n = n + 1 end
     say(n .. " sorts reconnus.")
@@ -240,6 +342,6 @@ SlashCmdList.CHASSEURICONES = function(msg)
     refreshAll()
     say(enabled() and "pack active." or "pack coupe, icones d'origine.")
   else
-    say("/chi pour activer ou couper, /chi verif pour verifier les sorts.")
+    say("/chi pour activer ou couper, /chi verif pour verifier les sorts, /chi macros pour le detail des macros (macros tout | macros perso),/chi faucon [duree N | reset | cache | test] pour le suivi des faucons, /chi ornements [taille N | reset | off | on] pour les ornements de la barre.")
   end
 end

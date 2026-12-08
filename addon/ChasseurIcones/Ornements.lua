@@ -2,6 +2,9 @@
 -- Gauche (la plume) : son angle se cale au coin bas gauche du bloc des barres ; droite (le lion) : au coin haut droit.
 -- /chi ornements          deverrouille ou fixe les ornements (glisser pour les deplacer)
 -- /chi ornements taille 1.3   taille par rapport a la hauteur du bloc des barres (1.25 par defaut)
+-- /chi ornements cadre 0.6   largeur du cadre a trois cases, par rapport a la largeur des barres (0.45 par defaut)
+-- /chi ornements cadre 880x260  taille exacte du cadre en pixels (ou l'etirer par la poignee, deverrouille)
+-- /chi ornements cadre off|on   masque ou remet le cadre
 -- /chi ornements reset    revient au placement automatique ; /chi ornements off : griffons d'origine
 local ADDON, ns = ...
 local PATH = "Interface\\AddOns\\" .. ADDON .. "\\Icons\\"
@@ -10,7 +13,9 @@ local PAD = 4 -- les traits passent juste a l'exterieur des boutons
 -- Position de l'angle (croisement des deux tiges) dans chaque image, en fraction depuis le coin haut gauche
 local ORN = {
   gauche = { file = "ornement-gauche", fx = .185, fy = .86, corner = "BOTTOMLEFT" },
-  droite = { file = "ornement-droite", fx = .62, fy = .208, corner = "TOPRIGHT" }
+  droite = { file = "ornement-droite", fx = .62, fy = .208, corner = "TOPRIGHT" },
+  -- Cadre a trois cases : texture 1024x256 etiree, reaffichee a ses vraies proportions ; par defaut centre au-dessus des barres
+  cadre = { file = "ornement-cadre", aspect = 3.309, corner = "TOP" }
 }
 
 local function db()
@@ -70,6 +75,25 @@ local function makeFrame(key)
     self:StopMovingOrSizing()
     db()[key] = { self:GetLeft(), self:GetTop() } -- position libre, en coordonnees UIParent
   end)
+  if o.aspect then
+    -- Poignee de redimensionnement (coin bas droit), visible seulement quand c'est deverrouille
+    f:SetResizable(true)
+    if f.SetResizeBounds then f:SetResizeBounds(60, 20, 4000, 2000) elseif f.SetMinResize then f:SetMinResize(60, 20) end
+    local g = CreateFrame("Button", nil, f)
+    g:SetSize(18, 18); g:SetPoint("BOTTOMRIGHT", 2, -2)
+    g:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    g:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    g:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    g:SetScript("OnMouseDown", function() if db().verrou then f:StartSizing("BOTTOMRIGHT") end end)
+    g:SetScript("OnMouseUp", function()
+      f:StopMovingOrSizing()
+      local d = db()
+      d.cadreTaille = { f:GetWidth(), f:GetHeight() }
+      d[key] = { f:GetLeft(), f:GetTop() }
+    end)
+    g:Hide()
+    f.grip = g
+  end
   frames[key] = f
   return f
 end
@@ -87,19 +111,31 @@ local function layout()
   local size = (t - b) * (d.taille or 1.25)
   for key, o in pairs(ORN) do
     local f = frames[key] or makeFrame(key)
-    f:SetSize(size, size)
+    local w, h = size, size
+    if o.aspect then
+      if d.cadreTaille then w, h = d.cadreTaille[1], d.cadreTaille[2] -- taille etiree a la main
+      else w = (r - l) * (d.tailleCadre or .45); h = w / o.aspect end
+    end
+    f:SetSize(w, h)
     f:ClearAllPoints()
     local saved = d[key]
     if saved then
       f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", saved[1], saved[2])
+    elseif o.corner == "TOP" then
+      f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (l + r) / 2 - w / 2, t + PAD * 3 + h)
     elseif o.corner == "BOTTOMLEFT" then
       f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l - PAD - o.fx * size, b - PAD + o.fy * size)
     else
       f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", r + PAD - o.fx * size, t + PAD + o.fy * size)
     end
     f:EnableMouse(d.verrou and true or false)
+    -- Deverrouille : au premier plan, sinon les fenetres posees dessus (Details, menaces...) prennent le clic
+    -- Fixe : le cadre (panneau peint, opaque) passe derriere les fenetres qu'il encadre
+    f:SetFrameStrata(d.verrou and "DIALOG" or (o.aspect and "BACKGROUND" or "MEDIUM"))
+    if f.grip then f.grip:SetFrameStrata(d.verrou and "DIALOG" or "MEDIUM") end
     f.bg:SetShown(d.verrou and true or false)
-    f:Show()
+    if f.grip then f.grip:SetShown(d.verrou and true or false) end
+    f:SetShown(not (key == "cadre" and d.sansCadre))
   end
 end
 
@@ -131,8 +167,18 @@ function ns.OrnementCommand(args, say)
   if cmd == "taille" then
     local n = tonumber(val)
     if n and n > 0 then d.taille = n; say(("ornements : taille %.2f."):format(n)) else say("taille actuelle : " .. (d.taille or 1.25)) end
+  elseif cmd == "cadre" then
+    local n = tonumber(val)
+    local pw, ph = val:match("^(%d+)%s*x%s*(%d+)$")
+    if pw then d.cadreTaille = { tonumber(pw), tonumber(ph) }; say(("cadre : %d x %d pixels."):format(pw, ph))
+    elseif n and n > 0 then d.cadreTaille = nil end
+    if pw then
+    elseif val == "off" then d.sansCadre = true; say("cadre masque.")
+    elseif val == "on" then d.sansCadre = nil; say("cadre affiche.")
+    elseif n and n > 0 then d.tailleCadre = n; say(("cadre : %.2f de la largeur des barres."):format(n))
+    else say("largeur du cadre : " .. (d.tailleCadre or .45) .. " des barres (/chi ornements cadre 0.6, off, on).") end
   elseif cmd == "reset" then
-    d.gauche, d.droite, d.taille = nil, nil, nil; say("ornements remis au placement automatique.")
+    d.gauche, d.droite, d.cadre, d.taille, d.tailleCadre, d.cadreTaille = nil, nil, nil, nil, nil, nil; say("ornements remis au placement automatique.")
   elseif cmd == "off" then
     d.off = true; say("griffons d'origine remis.")
   elseif cmd == "on" then

@@ -8,6 +8,8 @@ local PATH = "Interface\\AddOns\\" .. ADDON .. "\\Icons\\"
 
 ChasseurIconesDB = ChasseurIconesDB or {}
 local function enabled() return ChasseurIconesDB.enabled ~= false end
+-- Valeurs protegees des clients recents (combat) : interdites comme cle de table, on les ignore
+local function secret(v) return issecretvalue and issecretvalue(v) or false end
 
 -- API d'avant et d'apres 11.0
 local function spellName(id)
@@ -45,8 +47,39 @@ end
 build()
 
 local function iconForName(name)
-  if name and enabled() then return byName[name] end
+  if name and not secret(name) and enabled() then return byName[name] end
 end
+
+-- OPie ----------------------------------------------------------------------------------------------------------
+-- OPie dessine ses anneaux avec ses propres boutons et l'icone d'origine du sort (ou de la macro). On reconnait
+-- ses icones a leur bouton (qui porte les methodes SetIconAtlas et SetDominantColor de l'API d'OPie) et on remplace
+-- l'icone d'origine par la notre. Accroche une seule fois, et seulement si OPie est charge.
+local opie = { hooked = false, swaps = 0 }
+local function isOPieIcon(tex)
+  local p = tex:GetParent()
+  local cf = p and p.GetParent and p:GetParent()
+  return cf and type(cf.SetIconAtlas) == "function" and type(cf.SetDominantColor) == "function"
+end
+local function hookOPie()
+  if opie.hooked then return end
+  local loaded = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("OPie") or IsAddOnLoaded and IsAddOnLoaded("OPie")
+  if not loaded then return end
+  opie.hooked = true
+  local methods = getmetatable(CreateFrame("Frame"):CreateTexture()).__index
+  hooksecurefunc(methods, "SetTexture", function(tex, file)
+    -- Ce crochet voit TOUTES les textures du jeu : les valeurs protegees ("secretes", ex. icones de Details en combat)
+    -- ne peuvent pas servir de cle de table, et la moindre erreur ici casserait l'affichage des autres addons.
+    if secret(file) then return end
+    if type(file) ~= "number" or not enabled() then return end
+    local ours = byTexture[file]
+    if not ours then return end
+    local ok, opieIcon = pcall(isOPieIcon, tex)
+    if not ok or not opieIcon then return end
+    opie.swaps = opie.swaps + 1
+    tex:SetTexture(ours) -- notre chemin n'est pas dans byTexture : pas de boucle
+  end)
+end
+ns.opie = opie
 
 -- Barres d'action ----------------------------------------------------------------------------------------------
 local function buttonSlot(b)
@@ -71,7 +104,7 @@ local function iconForAction(slot)
     local name, spell = ns.macroSpell(id)
     if not name then
       local tex = GetActionTexture(slot)
-      return enabled() and tex and byTexture[tex] or nil
+      return enabled() and tex and not secret(tex) and byTexture[tex] or nil
     end
     -- /chi macros perso : garder les icones choisies a la main (seules les macros « ? » changent)
     if ChasseurIconesDB.macrosPerso and spell and GetActionTexture(slot) ~= spellTexture(spell) then return end
@@ -145,6 +178,9 @@ local function scanButtons()
   for _, bar in ipairs(BARS) do
     for i = 1, bar[2] do hookButton(_G[bar[1] .. i]) end
   end
+  for bar = 1, 8 do -- FlareUI (LibActionButton)
+    for i = 1, 12 do hookButton(_G["FlareUI_ActionBar" .. bar .. "Button" .. i]) end
+  end
   for bar = 1, 15 do -- ElvUI
     for i = 1, 12 do hookButton(_G["ElvUI_Bar" .. bar .. "Button" .. i]) end
   end
@@ -199,7 +235,7 @@ local function auraMap(unit)
       local name, icon = auraInfo(unit, i, filter)
       if not name then break end
       local tex = iconForName(name)
-      if tex and icon then map[icon] = tex end
+      if tex and icon and not secret(icon) then map[icon] = tex end
     end
   end
   return map
@@ -211,7 +247,8 @@ local function swapIcons(map, prefix, count)
     if not b then break end
     local icon = iconRegion(b)
     if icon and b:IsShown() then
-      local tex = map[icon:GetTexture()]
+      local cur = icon:GetTexture()
+      local tex = cur and not secret(cur) and map[cur]
       if tex then icon:SetTexture(tex) end
     end
   end
@@ -277,7 +314,9 @@ f:SetScript("OnEvent", function(_, event, arg)
     C_Timer.After(0, refreshButtons)
   else
     if event == "PLAYER_LOGIN" or event == "SPELLS_CHANGED" then build() end
+    if event == "PLAYER_LOGIN" then hookOPie() end
     scanButtons() -- les barres d'addons se creent parfois apres le chargement
+    if event == "PLAYER_ENTERING_WORLD" then C_Timer.After(3, function() scanButtons(); refreshButtons() end) end
     C_Timer.After(0, refreshButtons)
     later("player")
   end
@@ -322,6 +361,59 @@ SlashCmdList.CHASSEURICONES = function(msg)
       end
     end
     if n == 0 then say("aucune macro sur les barres.") end
+  elseif msg == "barres" then
+    -- Diagnostic : pour les 12 boutons de la barre principale, ce que le jeu renvoie et ce que l'addon en fait
+    local s = function(v) return secret(v) and "|cffff6060secret|r" or tostring(v) end
+    -- Resume par barre : boutons avec un sort du pack, combien sont suivis, combien montrent encore l'icone d'origine
+    for _, bar in ipairs(BARS) do
+      local n, tracked, orig = 0, 0, 0
+      local err
+      for i = 1, bar[2] do
+        local ok, e = pcall(function()
+          local b = _G[bar[1] .. i]
+          local slot = b and buttonSlot(b)
+          if slot and b:IsVisible() and iconForAction(slot) then
+            n = n + 1
+            if buttons[b] then tracked = tracked + 1 end
+            local icon = iconRegion(b)
+            local cur, base = icon and icon:GetTexture(), GetActionTexture(slot)
+            if cur and not secret(cur) and not secret(base) and cur == base then orig = orig + 1 end
+          end
+        end)
+        if not ok and not err then err = e end
+      end
+      if err then say(bar[1] .. " : erreur " .. tostring(err)) end
+      if n > 0 then say(("%s : %d sorts du pack, %d suivis, %d encore d'origine"):format(bar[1], n, tracked, orig)) end
+    end
+    -- Autres boutons d'action visibles a l'ecran qui ne sont dans aucune barre connue
+    local seen = {}
+    local function check(f)
+      if f:IsForbidden() or buttons[f] or not f:IsVisible() then return end
+      local a = f.action or f._state_action
+      if not a or secret(a) then return end
+      local nm = f:GetName() or "?"
+      local prefix = nm:gsub("%d+$", "")
+      if not seen[prefix] then seen[prefix] = true; say("barre non suivie : " .. prefix) end
+    end
+    local ok, f = pcall(EnumerateFrames)
+    while ok and f do
+      pcall(check, f) -- cadres proteges ou valeurs secretes : on passe
+      ok, f = pcall(EnumerateFrames, f)
+    end
+    say("fin du diagnostic.")
+    for i = 1, 0 do
+      local b = _G["ActionButton" .. i]
+      local slot = b and buttonSlot(b)
+      if slot and HasAction(slot) then
+        local kind, id = GetActionInfo(slot)
+        local name = kind == "spell" and not secret(id) and spellName(id) or nil
+        local icon = b and iconRegion(b)
+        say(("bouton %d (case %s) : %s %s, nom=%s, pack=%s, affiche=%s, suivi=%s"):format(i, s(slot), s(kind), s(id), s(name),
+          tostring(iconForAction(slot)), icon and s(icon:GetTexture()) or "?", buttons[b] and "oui" or "non"))
+      end
+    end
+  elseif msg == "opie" then
+    say(opie.hooked and ("OPie suivi : %d icones remplacees depuis la connexion."):format(opie.swaps) or "OPie non detecte (addon absent ou desactive).")
   elseif msg == "familier" then
     -- Noms internes des cases de la barre du familier : pour reconnaitre un ordre que l'addon ne connait pas
     for i = 1, NUM_PET_ACTION_SLOTS or 10 do

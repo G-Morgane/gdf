@@ -1,7 +1,9 @@
--- Suivi des faucons d'Invocation de faucon : deux medaillons (vide ou plein), chacun avec son compte a rebours.
+-- Suivi des faucons d'Invocation de faucon : deux medaillons. Libre : medaillon plein qui brille.
+-- Faucon invoque : medaillon grise avec le compte a rebours, qui se remplit par le bas jusqu'au retour du faucon.
 -- Seuls 2 faucons vivent en meme temps : un 3e remplace celui qui expire le plus tot.
 -- /chi faucon            deverrouille ou verrouille le cadre (glisser pour le deplacer)
 -- /chi faucon duree 18   duree d'un faucon en secondes (18 par defaut, celle de l'infobulle)
+-- /chi faucon taille 1.5 grossit les medaillons (1.25 par defaut)
 -- /chi faucon reset      remet le cadre a sa place par defaut
 local ADDON, ns = ...
 local PATH = "Interface\\AddOns\\" .. ADDON .. "\\Icons\\"
@@ -51,6 +53,7 @@ bg:SetColorTexture(0, 0, 0, .45)
 bg:Hide() -- visible seulement deverrouille, pour reperer le cadre
 
 local function place()
+  frame:SetScale(db().taille or 1.25)
   frame:ClearAllPoints()
   local p = db().pos
   if p then frame:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else frame:SetPoint("CENTER", UIParent, "CENTER", 0, -180) end
@@ -63,13 +66,15 @@ for i = 1, MAX do
   s:SetPoint("LEFT", frame, "LEFT", (i - 1) * (SIZE + 6), 0)
   s.vide = s:CreateTexture(nil, "ARTWORK")
   s.vide:SetAllPoints(); s.vide:SetTexture(PATH .. "faucon-vide")
-  -- Pas de faucon : medaillon grise et assombri (aussi la partie deja ecoulee d'un faucon actif)
+  -- Faucon invoque : medaillon grise et assombri (la partie pas encore revenue)
   s.vide:SetDesaturated(true)
   s.vide:SetVertexColor(.6, .6, .6)
   s.vide:SetAlpha(.75)
   s.plein = s:CreateTexture(nil, "ARTWORK", nil, 1)
   s.plein:SetAllPoints(); s.plein:SetTexture(PATH .. "faucon-plein")
-  -- Le temps restant : le medaillon plein se vide par le haut, comme un sablier
+  -- Libre : le medaillon plein, avec un reflet qui pulse doucement ; invoque, il se remplit par le bas avec le temps
+  s.glow = s:CreateTexture(nil, "ARTWORK", nil, 2)
+  s.glow:SetAllPoints(s.plein); s.glow:SetTexture(PATH .. "faucon-plein"); s.glow:SetBlendMode("ADD")
   s.time = s:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   s.time:SetPoint("BOTTOM", s, "BOTTOM", 0, 4)
   s.time:SetShadowOffset(1, -1)
@@ -83,16 +88,21 @@ local function render(now)
     if left and left <= 0 then expires[i] = nil; left = nil end
     if left then
       any = true
-      local frac = left / duration()
-      s.plein:Show()
+      local frac = math.min(math.max(1 - left / duration(), 0), 1) -- part deja ecoulee
       s.plein:SetTexCoord(0, 1, 1 - frac, 1)
       s.plein:ClearAllPoints()
       s.plein:SetPoint("BOTTOMLEFT"); s.plein:SetPoint("BOTTOMRIGHT")
       s.plein:SetHeight(math.max(SIZE * frac, .01))
+      s.plein:SetAlpha(.55)
+      s.glow:Hide()
       s.time:SetText(left >= 10 and tostring(math.floor(left)) or ("%.1f"):format(left))
       if left < 4 then s.time:SetTextColor(1, .35, .25) else s.time:SetTextColor(1, .92, .6) end
     else
-      s.plein:Hide()
+      s.plein:SetTexCoord(0, 1, 0, 1)
+      s.plein:ClearAllPoints(); s.plein:SetAllPoints()
+      s.plein:SetAlpha(1)
+      s.glow:SetAlpha(.12 + .18 * (1 + math.sin(now * 3)) / 2)
+      s.glow:Show()
       s.time:SetText("")
     end
   end
@@ -153,6 +163,9 @@ function ns.FauconCommand(args, say)
   if cmd == "duree" then
     local n = tonumber(val)
     if n and n > 0 then d.duree = n; say(("faucons : %d s."):format(n)) else say("duree actuelle : " .. duration() .. " s.") end
+  elseif cmd == "taille" then
+    local n = tonumber(val)
+    if n and n > 0 then d.taille = n; place(); say(("faucons : taille %.2f."):format(n)) else say("taille actuelle : " .. (d.taille or 1.25)) end
   elseif cmd == "reset" then
     d.pos = nil; place(); say("cadre des faucons remis en place.")
   elseif cmd == "cache" then

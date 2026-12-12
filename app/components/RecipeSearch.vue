@@ -88,14 +88,14 @@ defineExpose({ focus: () => input.value?.focus() })
           @mouseenter="active = i" @mousedown.prevent @click="choose(o)"
         >
           <template v-if="o.kind === 'profession'">
-            <span class="rs-icon is-prof" :style="{ '--tint': professionDef(o.p.name).tint }"><UIcon :name="professionDef(o.p.name).icon" class="size-4" /></span>
+            <ProfessionIcon :name="o.p.name" class="rs-prof-art" />
             <span class="rs-main"><b>{{ o.p.name }}</b></span>
             <span class="rs-side">{{ o.p.recipeCount }} recette{{ o.p.recipeCount > 1 ? 's' : '' }} · {{ o.p.artisans.length }} artisan{{ o.p.artisans.length > 1 ? 's' : '' }}</span>
           </template>
           <template v-else>
             <span class="rs-icon" :style="{ '--q': QUALITY_COLORS[o.r.quality ?? 1] }">
               <img v-if="o.r.icon" :src="itemIconUrl(o.r.icon, 'small')" alt="">
-              <UIcon v-else :name="professionDef(o.r.professionName).icon" class="size-3.5" />
+              <ProfessionIcon v-else :name="o.r.professionName" class="size-5" />
             </span>
             <span class="rs-main">
               <b :style="{ color: ink(o.r.quality) }">{{ o.r.recipeName }}</b>
@@ -143,7 +143,7 @@ defineExpose({ focus: () => input.value?.focus() })
 .rs-opt.is-active { background: rgb(120 70 30 / 0.16); }
 .rs-icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border: 2px solid var(--q, #6a4426); border-radius: 0.2rem; background: #1a1410; color: #e9d5b0; }
 .rs-icon img { width: 100%; height: 100%; object-fit: cover; }
-.rs-icon.is-prof { border: 0; border-radius: 9999px; color: #fbecd0; background: var(--tint); }
+.rs-prof-art { width: 2rem; height: 2rem; flex-shrink: 0; filter: drop-shadow(0 1px 1px rgb(60 30 10 / 0.35)); }
 .rs-main { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.45rem; min-width: 0; font-family: 'Alegreya', Georgia, serif; font-size: 1rem; }
 .rs-main i { font-size: 0.85rem; color: #7a5636; }
 .rs-side { margin-left: auto; padding-left: 0.5rem; font-size: 0.78rem; color: #6a4426; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }

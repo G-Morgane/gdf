@@ -24,7 +24,7 @@ const sameName = (r: Recipe) => !r.nameEn || r.nameEn.toLowerCase() === r.recipe
     <li v-for="r in recipes" :key="r.professionName + r.recipeName" class="rl-row" :class="{ 'is-highlight': highlight === r.recipeName }" :data-recipe="r.recipeName">
       <a :href="wowheadLink(r) ?? undefined" target="_blank" rel="noopener" class="rl-icon" :style="{ '--q': QUALITY_COLORS[r.quality ?? 1] }" :aria-label="`${r.recipeName} sur Wowhead`">
         <img v-if="r.icon" :src="itemIconUrl(r.icon, 'medium')" alt="" loading="lazy" draggable="false">
-        <UIcon v-else :name="professionDef(r.professionName).icon" class="size-5" />
+        <ProfessionIcon v-else :name="r.professionName" class="size-7" />
       </a>
       <div class="min-w-0 flex-1">
         <p class="rl-name">

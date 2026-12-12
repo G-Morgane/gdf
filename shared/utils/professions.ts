@@ -25,6 +25,16 @@ export const PROFESSION_KIND_LABELS: Record<ProfessionKind, string> = {
   craft: 'Artisanat', gather: 'Récolte', secondary: 'Métiers secondaires'
 }
 
+/**
+ * Icones peintes (public/metiers/<slug>.webp, decoupees par scripts/profession-icons.ts).
+ * Les metiers de la planche absents de Classic (joaillerie, calligraphie, menuiserie) servent si Forever les ajoute.
+ */
+const PAINTED = new Set(['alchimie', 'forge', 'enchantement', 'ingenierie', 'travail-du-cuir', 'couture', 'herboristerie', 'minage', 'depecage', 'cuisine', 'peche', 'joaillerie', 'calligraphie', 'menuiserie'])
+export const professionImage = (name: string) => {
+  const slug = professionSlug(name)
+  return PAINTED.has(slug) ? `/metiers/${slug}.webp` : null
+}
+
 /** Niveau maximal d'un metier sur Classic (artisan). */
 export const PROFESSION_MAX_SKILL = 300
 

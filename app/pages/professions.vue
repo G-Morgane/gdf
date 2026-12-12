@@ -184,7 +184,7 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
             <button type="button" class="pf-back" @click="backToGrid"><UIcon name="i-lucide-arrow-left" class="size-4" /> Tous les métiers</button>
           </div>
           <header class="pf-book-title" :style="{ '--tint': professionDef(selected.name).tint }">
-            <span class="pf-medal-icon"><UIcon :name="professionDef(selected.name).icon" class="size-8" /></span>
+            <ProfessionIcon :name="selected.name" class="pf-book-art" />
             <div>
               <h2>{{ selected.name }}</h2>
               <p class="pf-note">
@@ -231,7 +231,7 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
                 v-for="p in g.list" :key="p.slug" type="button" class="pf-medal" :class="{ 'is-empty': !p.artisans.length }"
                 :style="{ '--tint': professionDef(p.name).tint }" :aria-label="`Ouvrir le livre : ${p.name}`" @click="openProfession(p)"
               >
-                <span class="pf-medal-icon"><UIcon :name="professionDef(p.name).icon" class="size-7" /></span>
+                <ProfessionIcon :name="p.name" class="pf-medal-art" />
                 <span class="pf-medal-name">{{ p.name }}</span>
                 <span class="pf-medal-meta">
                   <template v-if="p.artisans.length">{{ p.artisans.length }} artisan{{ p.artisans.length > 1 ? 's' : '' }}<template v-if="p.maxed"> · {{ p.maxed }} au max</template></template>
@@ -285,7 +285,8 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
               <li v-for="o in ordersBy(g.status)" :key="o.id" class="pf-order" :class="`is-${o.status}`">
                 <span class="pf-icon" :style="{ '--q': QUALITY_COLORS[1] }">
                   <img v-if="o.icon" :src="itemIconUrl(o.icon, 'medium')" alt="" loading="lazy">
-                  <UIcon v-else :name="o.professionName ? professionDef(o.professionName).icon : 'i-game-icons-swap-bag'" class="size-5" />
+                  <ProfessionIcon v-else-if="o.professionName" :name="o.professionName" class="size-7" />
+                  <UIcon v-else name="i-game-icons-swap-bag" class="size-5" />
                 </span>
                 <div class="min-w-0 flex-1">
                   <p class="pf-order-title">
@@ -336,7 +337,7 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
             <tr v-for="p in professions" :key="p.slug" :class="{ 'is-empty': !p.artisans.length }">
               <td>
                 <NuxtLink :to="{ query: { metier: p.slug } }" class="inline-flex items-center gap-2 hover:underline">
-                  <UIcon :name="professionDef(p.name).icon" class="size-5" :style="{ color: professionDef(p.name).tint }" /> {{ p.name }}
+                  <ProfessionIcon :name="p.name" class="size-7" /> {{ p.name }}
                 </NuxtLink>
               </td>
               <td>{{ p.artisans.length || '—' }}</td>
@@ -383,7 +384,7 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
             <li v-for="r in g.list" :key="r.itemId" :class="{ 'is-missing': !r.crafters.length }">
               <span class="pf-icon is-small" :style="{ '--q': QUALITY_COLORS[r.quality ?? 1] }">
                 <img v-if="r.icon" :src="itemIconUrl(r.icon, 'medium')" alt="" loading="lazy">
-                <UIcon v-else :name="professionDef(r.profession).icon" class="size-4" />
+                <ProfessionIcon v-else :name="r.profession" class="size-6" />
               </span>
               <span class="pf-raid-name">{{ r.name }}</span>
               <span class="pf-raid-who">
@@ -439,14 +440,10 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
 }
 .pf-medal { cursor: pointer; }
 .pf-medal:hover { background: rgb(120 70 30 / 0.12); border-color: rgb(106 68 38 / 0.35); transform: translateY(-1px); }
-.pf-medal-icon {
-  display: flex; align-items: center; justify-content: center;
-  width: 3.4rem; height: 3.4rem; border-radius: 9999px;
-  color: #fbecd0;
-  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tint) 70%, #fff4dc), var(--tint) 55%, color-mix(in srgb, var(--tint) 60%, #1a0c04));
-  box-shadow: inset 0 0 0 3px rgb(255 235 200 / 0.18), inset 0 -4px 8px rgb(0 0 0 / 0.35), 0 2px 4px rgb(60 30 10 / 0.45);
-}
-.pf-medal.is-empty .pf-medal-icon { filter: grayscale(0.85) brightness(0.9); opacity: 0.65; }
+/* Dessin peint du metier, pose sur le parchemin ; un metier sans artisan est palot */
+.pf-medal-art { width: 4.6rem; height: 4.6rem; filter: drop-shadow(0 3px 3px rgb(60 30 10 / 0.35)); transition: transform 0.2s; }
+.pf-medal:hover .pf-medal-art { transform: scale(1.08) rotate(-3deg); }
+.pf-medal.is-empty .pf-medal-art { filter: grayscale(0.75) sepia(0.3) opacity(0.6); }
 .pf-medal-name { font-family: 'Alegreya', Georgia, serif; font-size: 1rem; font-weight: 800; line-height: 1.1; color: #3a1f0f; }
 .pf-medal-meta { font-size: 0.75rem; color: #6a4426; }
 .pf-medal.is-empty .pf-medal-meta { font-style: italic; color: #9a2a1a; }
@@ -457,7 +454,7 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
 .pf-back:hover { background: rgb(120 70 30 / 0.12); }
 .pf-book-title { display: flex; align-items: center; gap: 0.9rem; margin: 0.5rem 0 0.6rem; padding-bottom: 0.5rem; border-bottom: 2px solid rgb(106 68 38 / 0.3); }
 .pf-book-title h2 { font-family: 'Alegreya', Georgia, serif; font-size: clamp(1.5rem, 2.8vw, 2rem); font-style: italic; font-weight: 800; line-height: 1; color: #4a1f0e; }
-.pf-book-title .pf-medal-icon { width: 3.8rem; height: 3.8rem; }
+.pf-book-art { width: 5.5rem; height: 5.5rem; filter: drop-shadow(0 3px 4px rgb(60 30 10 / 0.4)); }
 .pf-filter-field { display: flex; flex: 1; align-items: center; gap: 0.4rem; max-width: 22rem; margin-left: auto; padding: 0.2rem 0.5rem; border: 1px solid rgb(106 68 38 / 0.4); border-radius: 0.4rem; background: rgb(255 248 230 / 0.45); color: #8b2a22; }
 .pf-filter-field:focus-within { border-color: #8b2a22; }
 .pf-medal-open { display: inline-flex; align-items: center; gap: 0.1rem; margin-top: 0.1rem; font-size: 0.75rem; font-weight: 700; color: #8b2a22; opacity: 0.75; transition: opacity 0.15s; }

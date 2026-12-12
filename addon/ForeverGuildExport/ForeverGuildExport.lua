@@ -149,11 +149,16 @@ local function scanTradeSkill()
     if C_TradeSkillUI.GetBaseProfessionInfo then
       local info = C_TradeSkillUI.GetBaseProfessionInfo()
       professionName = info and info.professionName
-    elseif C_TradeSkillUI.GetTradeSkillLine then
+    end
+    -- Nom vide a la premiere ouverture de la fenetre (donnees pas encore chargees) : autre API, sinon rien
+    if (not professionName or professionName == '') and C_TradeSkillUI.GetTradeSkillLine then
       local _, name = C_TradeSkillUI.GetTradeSkillLine()
       professionName = name
     end
-    if not professionName then return end
+    if (not professionName or professionName == '') and GetTradeSkillLine then
+      professionName = GetTradeSkillLine()
+    end
+    if not professionName or professionName == '' or professionName == 'UNKNOWN' then return end
     local list = {}
     for _, recipeId in ipairs(C_TradeSkillUI.GetAllRecipeIDs()) do
       local info = C_TradeSkillUI.GetRecipeInfo(recipeId)
@@ -171,7 +176,13 @@ local function scanTradeSkill()
       local name, kind = GetTradeSkillInfo(i)
       if name and kind ~= 'header' then
         local link = GetTradeSkillItemLink(i)
-        list[#list + 1] = { professionName = professionName, recipeName = name, itemId = link and tonumber(link:match('item:(%d+)')) or nil }
+        -- Lien de la recette (« enchant:20034 ») : id du sort, qui donne la fiche Wowhead (composants, nom anglais)
+        local recipeLink = GetTradeSkillRecipeLink and GetTradeSkillRecipeLink(i)
+        list[#list + 1] = {
+          professionName = professionName, recipeName = name,
+          recipeId = recipeLink and tonumber(recipeLink:match('enchant:(%d+)')) or nil,
+          itemId = link and tonumber(link:match('item:(%d+)')) or nil
+        }
       end
     end
     setRecipes(c, professionName, list)
@@ -398,7 +409,7 @@ local function encodeSelf(full)
   f[#f + 1] = 'P=' .. table.concat(list, '~')
   if full then
     list = {}
-    for _, r in ipairs(c.recipes or {}) do list[#list + 1] = r.professionName .. '#' .. r.recipeName .. '#' .. (r.itemId or '') end
+    for _, r in ipairs(c.recipes or {}) do list[#list + 1] = r.professionName .. '#' .. r.recipeName .. '#' .. (r.itemId or '') .. '#' .. (r.recipeId or '') end
     f[#f + 1] = 'X=' .. table.concat(list, '~')
   end
   return table.concat(f, '^')
@@ -445,7 +456,7 @@ local function decodeMember(sender, body)
   end
   if fields.X then
     m.recipes = {}
-    for _, p in ipairs(entries(fields.X)) do m.recipes[#m.recipes + 1] = { professionName = p[1], recipeName = p[2], itemId = tonumber(p[3]) } end
+    for _, p in ipairs(entries(fields.X)) do m.recipes[#m.recipes + 1] = { professionName = p[1], recipeName = p[2], itemId = tonumber(p[3]), recipeId = tonumber(p[4] or '') } end
   end
   m.exportedAt, m.via, m.hasAddon = ts, 'addon', true
 end

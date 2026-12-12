@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, notInArray, sql } from 'drizzle-orm'
 import { statsFromWowApi } from '../../shared/utils/stats'
 // Imports explicites : ce module tourne aussi hors de Nitro (scripts/addon-sync.ts)
 import { schema, useDb } from './db'
@@ -90,7 +90,20 @@ async function saveCharacter(c: CharacterPayload, source: string) {
     await db.insert(schema.professions).values({ characterId, name: p.name, skillLineId: p.skillLineId, skill: p.skill, maxSkill: p.maxSkill, updatedAt: new Date() })
       .onConflictDoUpdate({ target: [schema.professions.characterId, schema.professions.name], set: { skill: p.skill, maxSkill: p.maxSkill, skillLineId: p.skillLineId, updatedAt: new Date() } })
   }
-  for (const r of c.recipes) {
+  // Metier oublie en jeu : il disparait avec ses recettes (l'addon remonte toujours tous les metiers du perso)
+  if (c.professions.length) {
+    const kept = c.professions.map(p => p.name)
+    await db.delete(schema.professions).where(and(eq(schema.professions.characterId, characterId), notInArray(schema.professions.name, kept)))
+    await db.delete(schema.recipes).where(and(eq(schema.recipes.characterId, characterId), notInArray(schema.recipes.professionName, kept)))
+  }
+  // Le livre d'un metier remonte en entier : les recettes qui n'y sont plus partent. Sans nom de metier (ancien addon) : ignorees
+  const books = new Map<string, typeof c.recipes>()
+  for (const r of c.recipes) if (r.professionName) books.set(r.professionName, [...(books.get(r.professionName) ?? []), r])
+  for (const [professionName, list] of books) {
+    await db.delete(schema.recipes).where(and(eq(schema.recipes.characterId, characterId), eq(schema.recipes.professionName, professionName),
+      notInArray(schema.recipes.recipeName, list.map(r => r.recipeName))))
+  }
+  for (const r of [...books.values()].flat()) {
     await db.insert(schema.recipes).values({ characterId, professionName: r.professionName, recipeId: r.recipeId, recipeName: r.recipeName, itemId: r.itemId, updatedAt: new Date() })
       .onConflictDoUpdate({ target: [schema.recipes.characterId, schema.recipes.professionName, schema.recipes.recipeName], set: { recipeId: r.recipeId, itemId: r.itemId, updatedAt: new Date() } })
   }

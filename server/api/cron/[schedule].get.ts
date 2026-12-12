@@ -4,7 +4,7 @@
  * repartis pour rester sous la limite de duree : lundi matin les talents, lundi soir les listes BiS, mardi matin les rotations.
  * Vercel appelle ces routes avec « Authorization: Bearer CRON_SECRET ». En local, les scheduledTasks de nuxt.config font ce travail.
  */
-const DAILY = ['sync:raidhelper', 'sync:blizzard', 'sync:wcl', 'sync:wowhead-items']
+const DAILY = ['sync:raidhelper', 'sync:blizzard', 'sync:wcl', 'sync:wowhead-items', 'sync:recipe-spells']
 const SCHEDULES: Record<string, () => string[]> = {
   morning: () => ({ 1: ['sync:wowhead-talents'], 2: ['sync:wowhead-rotations'] } as Record<number, string[]>)[new Date().getUTCDay()]?.concat(DAILY) ?? DAILY,
   evening: () => new Date().getUTCDay() === 1 ? ['sync:wowhead', ...DAILY] : DAILY

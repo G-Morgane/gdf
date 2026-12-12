@@ -31,6 +31,8 @@ export default defineNuxtConfig({
       guildId: process.env.WCL_GUILD_ID ?? ''
     },
     addonUploadToken: process.env.ADDON_UPLOAD_TOKEN ?? '',
+    // Webhook du salon des commandes d'artisanat (vide : pas d'annonce sur Discord)
+    discordCraftWebhookUrl: process.env.DISCORD_CRAFT_WEBHOOK_URL ?? '',
     public: {
       authDisabled: process.env.AUTH_DISABLED === 'true',
       guildName: process.env.GUILD_NAME ?? 'Ma guilde',

@@ -106,6 +106,7 @@ export const craftRequests = pgTable('craft_requests', {
   status: text('status').notNull().default('open'),
   crafterId: text('crafter_id'), // compte Discord de l'artisan qui s'en charge
   crafterName: text('crafter_name'),
+  discordMessageId: text('discord_message_id'), // message du salon des commandes (webhook), modifie quand la commande avance
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow()
 }, t => [index('craft_requests_status').on(t.status, t.createdAt)])

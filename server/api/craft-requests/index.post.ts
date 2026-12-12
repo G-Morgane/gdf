@@ -19,5 +19,7 @@ export default defineEventHandler(async (event) => {
     recipeName: b.recipeName, professionName: b.professionName || null, wowItemId: b.wowItemId ?? null, quantity: b.quantity,
     note: b.note || null, forCharacter: b.forCharacter || null, requesterId: user.id, requesterName: user.username
   }).returning()
+  // Annonce dans le salon des commandes, sans faire attendre la page
+  event.waitUntil(syncCraftMessage(row!, getRequestURL(event).origin))
   return row
 })

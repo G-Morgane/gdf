@@ -55,5 +55,9 @@ export default defineEventHandler(async (event) => {
       break
   }
   const [updated] = await db.update(schema.craftRequests).set({ ...set!, updatedAt: new Date() }).where(eq(schema.craftRequests.id, id)).returning()
+  // Message du salon mis a jour ; le demandeur est prevenu quand on la prend ou la livre (sauf s'il le fait lui-meme),
+  // les artisans quand elle se libere
+  const ping = (action === 'accept' || action === 'done') && !isRequester ? 'requester' : action === 'release' || action === 'reopen' ? 'crafters' : undefined
+  event.waitUntil(syncCraftMessage(updated!, getRequestURL(event).origin, ping))
   return updated
 })

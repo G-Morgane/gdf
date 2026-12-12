@@ -1,4 +1,4 @@
-import { inArray } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { Reagent } from '../db/schema'
 
 /**
@@ -37,7 +37,7 @@ const parseEffect = (html: string) => {
 
 export async function fetchRecipeSpell(spellId: number): Promise<typeof schema.recipeSpells.$inferInsert> {
   const fr = await tooltip(spellId, 'fr')
-  if (!fr?.name) return { spellId, found: false, reagents: [], fetchedAt: new Date() }
+  if (!fr?.name) return { spellId, found: false, forever: false, reagents: [], fetchedAt: new Date() }
   const en = await tooltip(spellId, 'en').catch(() => null)
   const frReagents = parseReagents(fr.tooltip ?? '')
   const enReagents = parseReagents(en?.tooltip ?? '')
@@ -50,6 +50,7 @@ export async function fetchRecipeSpell(spellId: number): Promise<typeof schema.r
     reagents,
     effect: parseEffect(fr.tooltip ?? ''),
     found: true,
+    forever: true,
     fetchedAt: new Date()
   }
 }
@@ -70,6 +71,30 @@ export async function ensureRecipeSpells(spellIds: number[], max = 40) {
     for (const row of batch) {
       if (!row) continue
       await db.insert(schema.recipeSpells).values(row).onConflictDoUpdate({ target: schema.recipeSpells.spellId, set: row })
+      done++
+    }
+  }
+  return done
+}
+
+/**
+ * Verifie sur l'infobulle Forever les recettes du catalogue Classic pas encore verifiees (au plus `max`, 4 en parallele) :
+ * Forever a change des recettes, ses noms et composants remplacent ceux de Classic (l'icone de l'objet reste) ;
+ * une recette inconnue de Forever est marquee forever=false et n'est plus montree.
+ */
+export async function verifyCatalogOnForever(max = 300) {
+  const db = useDb()
+  const todo = await db.select({ id: schema.recipeSpells.spellId }).from(schema.recipeSpells)
+    .where(and(isNotNull(schema.recipeSpells.professionName), isNull(schema.recipeSpells.forever))).limit(max)
+  let done = 0
+  for (let i = 0; i < todo.length; i += 4) {
+    const batch = await Promise.all(todo.slice(i, i + 4).map(t => fetchRecipeSpell(t.id).catch((e) => { console.warn(`[recipe-spells] sort ${t.id} :`, e?.message ?? e); return null })))
+    for (const f of batch) {
+      if (!f) continue
+      const set = f.found
+        ? { nameFr: f.nameFr, nameEn: f.nameEn ?? undefined, reagents: f.reagents, effect: f.effect, forever: true }
+        : { forever: false }
+      await db.update(schema.recipeSpells).set(set).where(eq(schema.recipeSpells.spellId, f.spellId))
       done++
     }
   }

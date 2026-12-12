@@ -101,7 +101,7 @@ defineExpose({ focus: () => input.value?.focus() })
               <b :style="{ color: ink(o.r.quality) }">{{ o.r.recipeName }}</b>
               <i v-if="o.r.nameEn && o.r.nameEn !== o.r.recipeName">{{ o.r.nameEn }}</i>
             </span>
-            <span class="rs-side">{{ o.r.professionName }} · {{ o.r.crafters.map(c => c.name.split(' ')[0]).join(', ') }}</span>
+            <span class="rs-side">{{ o.r.professionName }} · {{ o.r.crafters.length ? o.r.crafters.map(c => c.name.split(' ')[0]).join(', ') : 'personne' }}</span>
           </template>
         </button>
       </template>

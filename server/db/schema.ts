@@ -75,8 +75,10 @@ export const recipes = pgTable('recipes', {
 export interface Reagent { itemId: number, name: string, nameEn?: string, count: number }
 
 /**
- * Fiches des recettes (sort de metier) importees de Wowhead : nom francais et anglais pour la recherche,
- * composants, et effet (utile pour les enchantements, qui ne fabriquent pas d'objet).
+ * Toutes les recettes des metiers, connues ou non de la guilde (sort de metier), importees de Wowhead :
+ * - catalogue Classic par metier (sync:profession-recipes) : metier, objet fabrique, niveau requis, formateur ;
+ * - infobulle Forever pour une recette remontee par l'addon (sync:recipe-spells), y compris celles propres a Forever.
+ * Nom francais et anglais pour la recherche, composants, et effet (enchantements, qui ne fabriquent pas d'objet).
  */
 export const recipeSpells = pgTable('recipe_spells', {
   spellId: integer('spell_id').primaryKey(),
@@ -85,9 +87,17 @@ export const recipeSpells = pgTable('recipe_spells', {
   icon: text('icon'),
   reagents: jsonb('reagents').$type<Reagent[]>().notNull().default([]),
   effect: text('effect'), // texte de l'effet en francais (enchantements)
+  professionName: text('profession_name'), // nom francais du metier (catalogue)
+  itemId: integer('item_id'), // objet fabrique
+  quality: integer('quality'), // qualite de l'objet fabrique
+  learnedAt: integer('learned_at'), // niveau de metier requis
+  skillColors: jsonb('skill_colors').$type<number[]>(), // niveaux orange, jaune, vert, gris
+  trainer: boolean('trainer'), // apprise chez un maitre de metier
+  sources: jsonb('sources').$type<number[]>(), // provenance selon Wowhead (RECIPE_SOURCES) ; vide ou null : inconnue
+  forever: boolean('forever'), // verifiee sur l'infobulle Forever : true (noms et composants de Forever), false (Forever ne l'a pas), null (pas encore)
   found: boolean('found').notNull().default(true),
   fetchedAt: timestamp('fetched_at').notNull().defaultNow()
-}, t => [index('recipe_spells_name_en').on(t.nameEn)])
+}, t => [index('recipe_spells_name_en').on(t.nameEn), index('recipe_spells_profession').on(t.professionName)])
 
 /**
  * Commandes d'artisanat : un membre demande un objet, un artisan s'en charge puis le marque livre.

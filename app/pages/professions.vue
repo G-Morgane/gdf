@@ -10,7 +10,7 @@
  */
 definePageMeta({ layout: false })
 type Crafter = { name: string, className: string | null }
-type Recipe = { recipeName: string, nameEn?: string | null, reagents?: Array<{ itemId: number, name: string, count: number }>, professionName: string, itemId: number | null, icon: string | null, quality: number | null, crafters: Crafter[] }
+type Recipe = { recipeName: string, nameEn?: string | null, reagents?: Array<{ itemId: number, name: string, count: number }>, professionName: string, itemId: number | null, icon: string | null, quality: number | null, known?: boolean, learnedAt?: number | null, sources?: number[] | null, crafters: Crafter[] }
 
 const { me } = useMe()
 const toast = useToast()
@@ -54,7 +54,7 @@ const book = ref<Recipe[]>([])
 const bookLoading = ref(false)
 watch(selected, async (p) => {
   book.value = []
-  if (!p || !p.recipeCount) return
+  if (!p || !(p.recipeCount || p.catalogCount)) return
   bookLoading.value = true
   try { book.value = await $fetch<Recipe[]>('/api/recipes', { query: { profession: p.name } }) } finally { bookLoading.value = false }
 }, { immediate: true })
@@ -67,10 +67,15 @@ watch([() => bookLoading.value, highlight], async ([loading, name]) => {
 const bookFilter = ref('')
 watch(selected, () => { bookFilter.value = '' })
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+// Toutes les recettes, celles de la guilde, ou celles que personne n'a encore
+const bookScope = ref<'all' | 'known' | 'missing'>('all')
+watch(selected, () => { bookScope.value = 'all' })
 const bookShown = computed(() => {
   const f = norm(bookFilter.value.trim())
-  return f ? book.value.filter(r => norm(r.recipeName).includes(f) || norm(r.nameEn ?? '').includes(f)) : book.value
+  return book.value.filter(r => (bookScope.value === 'all' || (bookScope.value === 'known') === (r.known !== false))
+    && (!f || norm(r.recipeName).includes(f) || norm(r.nameEn ?? '').includes(f)))
 })
+const bookMissing = computed(() => book.value.filter(r => r.known === false).length)
 
 // ----- commandes -----
 const form = reactive({ recipeName: '', professionName: null as string | null, wowItemId: null as number | null, quantity: 1, forCharacter: '', note: '' })
@@ -188,7 +193,7 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
             <div>
               <h2>{{ selected.name }}</h2>
               <p class="pf-note">
-                {{ selected.artisans.length || 'Aucun' }} artisan{{ selected.artisans.length > 1 ? 's' : '' }}<template v-if="selected.recipeCount"> · {{ selected.recipeCount }} recette{{ selected.recipeCount > 1 ? 's' : '' }} connue{{ selected.recipeCount > 1 ? 's' : '' }}</template>
+                {{ selected.artisans.length || 'Aucun' }} artisan{{ selected.artisans.length > 1 ? 's' : '' }}<template v-if="selected.recipeCount || selected.catalogCount"> · {{ selected.recipeCount }} recette{{ selected.recipeCount > 1 ? 's' : '' }} connue{{ selected.recipeCount > 1 ? 's' : '' }}<template v-if="selected.catalogCount"> sur {{ Math.max(selected.catalogCount, selected.recipeCount) }}</template></template>
               </p>
             </div>
           </header>
@@ -202,13 +207,16 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
           </ul>
           <p v-else class="pf-hint">Personne dans la guilde n'a encore appris ce métier (ou son addon ne l'a pas remonté).</p>
 
-          <template v-if="selected.recipeCount">
+          <template v-if="selected.recipeCount || selected.catalogCount">
             <div class="pf-book-head">
               <h3>Livre de recettes</h3>
               <label class="pf-filter-field">
                 <UIcon name="i-lucide-filter" class="size-4 shrink-0" />
                 <input v-model="bookFilter" type="search" class="pf-filter" :placeholder="`Filtrer les recettes de ${selected.name.toLowerCase()}…`" aria-label="Filtrer ce livre">
               </label>
+            </div>
+            <div v-if="bookMissing" class="pf-scope" role="group" aria-label="Recettes montrées">
+              <button v-for="s in ([['all', `Toutes (${book.length})`], ['known', `Connues (${book.length - bookMissing})`], ['missing', `Personne ne l'a (${bookMissing})`]] as const)" :key="s[0]" type="button" class="pf-scope-btn" :class="{ 'is-on': bookScope === s[0] }" :aria-pressed="bookScope === s[0]" @click="bookScope = s[0]">{{ s[1] }}</button>
             </div>
             <p v-if="bookLoading" class="pf-note mt-2">On feuillette le livre…</p>
             <template v-else>
@@ -237,7 +245,11 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
                   <template v-if="p.artisans.length">{{ p.artisans.length }} artisan{{ p.artisans.length > 1 ? 's' : '' }}<template v-if="p.maxed"> · {{ p.maxed }} au max</template></template>
                   <template v-else>personne</template>
                 </span>
-                <span v-if="p.recipeCount" class="pf-medal-open">{{ p.recipeCount }} recette{{ p.recipeCount > 1 ? 's' : '' }} <UIcon name="i-lucide-chevron-right" class="size-3.5" /></span>
+                <span v-if="p.recipeCount || p.catalogCount" class="pf-medal-open">
+                  <template v-if="p.catalogCount">{{ p.recipeCount }} / {{ Math.max(p.catalogCount, p.recipeCount) }} recettes</template>
+                  <template v-else>{{ p.recipeCount }} recette{{ p.recipeCount > 1 ? 's' : '' }}</template>
+                  <UIcon name="i-lucide-chevron-right" class="size-3.5" />
+                </span>
               </button>
             </div>
           </section>
@@ -342,7 +354,7 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
               </td>
               <td>{{ p.artisans.length || '—' }}</td>
               <td :class="{ 'pf-warn': p.kind === 'craft' && p.artisans.length && !p.maxed }">{{ p.maxed || '—' }}</td>
-              <td>{{ p.recipeCount || '—' }}</td>
+              <td>{{ p.recipeCount || '—' }}<small v-if="p.catalogCount" class="pf-of"> / {{ Math.max(p.catalogCount, p.recipeCount) }}</small></td>
             </tr>
           </tbody>
         </table>
@@ -470,6 +482,15 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
 .pf-bar span.is-max { background: #5d8a2c; }
 .pf-skill { font-size: 0.85rem; font-weight: 700; color: #3a1f0f; font-variant-numeric: tabular-nums; }
 .pf-skill small { font-weight: 400; color: #6a4426; }
+/* Choix des recettes montrees : toutes, celles de la guilde, celles que personne n'a */
+.pf-scope { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+.pf-scope-btn {
+  padding: 0.15rem 0.65rem; border: 1px solid rgb(106 68 38 / 0.4); border-radius: 9999px;
+  font-family: 'Alegreya', Georgia, serif; font-size: 0.85rem; font-weight: 700; color: #4a2a14; background: rgb(255 240 210 / 0.35);
+}
+.pf-scope-btn:hover { background: rgb(255 240 210 / 0.7); }
+.pf-scope-btn.is-on { border-color: #6a2a14; color: #fbecd0; background: #6a2a14; }
+.pf-of { color: #7a5636; }
 .pf-book-head { display: flex; align-items: center; gap: 1rem; margin-top: 1rem; padding-bottom: 0.2rem; border-bottom: 1px dashed rgb(90 55 25 / 0.45); }
 .pf-book-head h3 { font-family: 'Alegreya', Georgia, serif; font-size: 1.1rem; font-weight: 800; color: #4a1f0e; white-space: nowrap; }
 .pf-book-head h3 small { font-weight: 500; color: #6a4426; }

@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, isNotNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import type { Reagent } from '../db/schema'
 
 /** Minuscules sans accents, cote base (pas besoin de l'extension unaccent) */
@@ -8,7 +8,8 @@ const flat = (col: SQL | unknown) => sql`lower(translate(${col}, ${ACCENTS}, ${P
 const flatJs = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
 /**
- * Recettes connues de la guilde : artisans, objet fabrique, composants et noms francais / anglais (fiche Wowhead).
+ * Recettes des metiers : celles que la guilde connait (artisans), puis celles du catalogue que personne n'a encore
+ * (crafters vide, known=false), sauf celles que Forever n'a pas. Objet fabrique, composants, noms francais / anglais.
  * ?profession=Alchimie : tout le livre de ce metier. ?q=crusader ou ?q=croisé (2 lettres minimum) : recherche
  * dans le nom du jeu, le nom anglais et le nom francais de Wowhead, sans tenir compte des accents.
  */
@@ -39,6 +40,7 @@ export default defineEventHandler(async (event) => {
     nameEn: schema.recipeSpells.nameEn,
     reagents: schema.recipeSpells.reagents,
     effect: schema.recipeSpells.effect,
+    learnedAt: schema.recipeSpells.learnedAt,
     characterName: schema.characters.name,
     className: schema.characters.className
   }).from(schema.recipes)
@@ -61,7 +63,7 @@ export default defineEventHandler(async (event) => {
       .then(r => ensureRecipeSpells(r.map(x => x.id!), 40)).catch(() => {}))
   }
 
-  type Out = { recipeName: string, nameEn: string | null, professionName: string, recipeId: number | null, itemId: number | null, icon: string | null, quality: number | null, reagents: Reagent[], effect: string | null, crafters: Array<{ name: string, className: string | null }> }
+  type Out = { recipeName: string, nameEn: string | null, professionName: string, recipeId: number | null, itemId: number | null, icon: string | null, quality: number | null, reagents: Reagent[], effect: string | null, learnedAt: number | null, sources: number[] | null, known: boolean, crafters: Array<{ name: string, className: string | null }> }
   const grouped = new Map<string, Out>()
   for (const r of rows) {
     const key = `${r.professionName}::${r.recipeName}`
@@ -69,10 +71,39 @@ export default defineEventHandler(async (event) => {
     if (!g) {
       grouped.set(key, g = {
         recipeName: r.recipeName, nameEn: r.nameEn, professionName: r.professionName, recipeId: r.recipeId, itemId: r.itemId,
-        icon: r.icon ?? r.spellIcon, quality: r.quality, reagents: r.reagents ?? [], effect: r.itemId ? null : r.effect, crafters: []
+        icon: r.icon ?? r.spellIcon, quality: r.quality, reagents: r.reagents ?? [], effect: r.itemId ? null : r.effect,
+        learnedAt: r.learnedAt, sources: null, known: true, crafters: []
       })
     }
     if (!g.crafters.some(c => c.name === r.characterName)) g.crafters.push({ name: r.characterName, className: r.className })
   }
-  return [...grouped.values()].sort((a, b) => (b.quality ?? 1) - (a.quality ?? 1) || a.recipeName.localeCompare(b.recipeName, 'fr'))
+  // Catalogue : les recettes que personne n'a, sauf celles que Forever n'a pas (forever=false)
+  const knownIds = [...new Set(rows.map(r => r.recipeId).filter((id): id is number => !!id))]
+  const knownNames = new Set([...grouped.values()].map(g => `${g.professionName}::${flatJs(g.recipeName)}`))
+  const cat: SQL[] = [isNotNull(schema.recipeSpells.professionName), sql`${schema.recipeSpells.forever} is not false`]
+  if (profession) cat.push(eq(schema.recipeSpells.professionName, profession))
+  if (term.length >= 2) {
+    const like = `%${flatJs(term).replace(/[%_]/g, '')}%`
+    cat.push(or(sql`${flat(schema.recipeSpells.nameFr)} like ${like}`, sql`${flat(schema.recipeSpells.nameEn)} like ${like}`)!)
+  }
+  if (knownIds.length) cat.push(notInArray(schema.recipeSpells.spellId, knownIds))
+  const catalog = await useDb().select({
+    spellId: schema.recipeSpells.spellId, nameFr: schema.recipeSpells.nameFr, nameEn: schema.recipeSpells.nameEn,
+    professionName: schema.recipeSpells.professionName, itemId: schema.recipeSpells.itemId, quality: schema.recipeSpells.quality,
+    spellIcon: schema.recipeSpells.icon, icon: schema.wowheadItems.icon, itemQuality: schema.wowheadItems.quality,
+    reagents: schema.recipeSpells.reagents, effect: schema.recipeSpells.effect, learnedAt: schema.recipeSpells.learnedAt, sources: schema.recipeSpells.sources
+  }).from(schema.recipeSpells)
+    .leftJoin(schema.wowheadItems, eq(schema.wowheadItems.wowItemId, schema.recipeSpells.itemId))
+    .where(and(...cat)).limit(profession ? 1500 : 60)
+  const unknown: Out[] = catalog
+    .filter(c => c.nameFr && !knownNames.has(`${c.professionName}::${flatJs(c.nameFr)}`))
+    .map(c => ({
+      recipeName: c.nameFr!, nameEn: c.nameEn, professionName: c.professionName!, recipeId: c.spellId, itemId: c.itemId,
+      icon: c.icon ?? c.spellIcon, quality: c.itemQuality ?? c.quality, reagents: c.reagents ?? [], effect: c.itemId ? null : c.effect,
+      learnedAt: c.learnedAt, sources: c.sources, known: false, crafters: []
+    }))
+
+  // Connues d'abord ; puis du plus haut niveau requis au plus bas, comme le livre du jeu
+  return [...grouped.values(), ...unknown].sort((a, b) => Number(b.known) - Number(a.known)
+    || (b.learnedAt ?? 0) - (a.learnedAt ?? 0) || (b.quality ?? 1) - (a.quality ?? 1) || a.recipeName.localeCompare(b.recipeName, 'fr'))
 })

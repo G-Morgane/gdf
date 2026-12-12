@@ -4,10 +4,11 @@ import { isNotNull } from 'drizzle-orm'
 const PER_RUN = 300
 
 export default defineTask({
-  meta: { name: 'sync:recipe-spells', description: 'Importe les fiches Wowhead des recettes connues (noms FR et EN, composants)' },
+  meta: { name: 'sync:recipe-spells', description: 'Fiches Wowhead Forever des recettes : celles des membres, puis vérification du catalogue Classic' },
   async run() {
     const rows = await useDb().selectDistinct({ id: schema.recipes.recipeId }).from(schema.recipes).where(isNotNull(schema.recipes.recipeId))
-    const done = await ensureRecipeSpells(rows.map(r => r.id!), PER_RUN)
-    return { result: `${done} fiche(s) de recette importée(s)` }
+    const added = await ensureRecipeSpells(rows.map(r => r.id!), PER_RUN)
+    const checked = await verifyCatalogOnForever(Math.max(0, PER_RUN - added))
+    return { result: `${added} fiche(s) de recette importée(s), ${checked} recette(s) du catalogue vérifiée(s) sur Forever` }
   }
 })

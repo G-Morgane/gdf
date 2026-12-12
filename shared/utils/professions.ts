@@ -35,6 +35,26 @@ export const professionImage = (name: string) => {
   return PAINTED.has(slug) ? `/metiers/${slug}.webp` : null
 }
 
+/**
+ * Provenance d'une recette selon Wowhead (champ « source » des listes de sorts), au format « ou l'apprendre ».
+ * Les autres codes (et une provenance absente) ne sont pas montres.
+ */
+export const RECIPE_SOURCES: Record<number, string> = {
+  6: 'maître de métier',
+  5: 'marchand',
+  2: 'butin',
+  4: 'quête',
+  7: 'découverte',
+  10: 'connue d\'office',
+  11: 'événement mondial',
+  12: 'haut fait'
+}
+/** Libelle des provenances connues d'une recette, du plus courant au plus rare ; null si aucune. */
+export const recipeSourceLabel = (sources?: number[] | null) => {
+  const labels = Object.entries(RECIPE_SOURCES).filter(([code]) => sources?.includes(Number(code))).map(([, l]) => l)
+  return labels.length ? labels.join(' ou ') : null
+}
+
 /** Niveau maximal d'un metier sur Classic (artisan). */
 export const PROFESSION_MAX_SKILL = 300
 

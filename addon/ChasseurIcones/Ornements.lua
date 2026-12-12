@@ -14,8 +14,8 @@ local PAD = 4 -- les traits passent juste a l'exterieur des boutons
 local ORN = {
   gauche = { file = "ornement-gauche", fx = .185, fy = .86, corner = "BOTTOMLEFT" },
   droite = { file = "ornement-droite", fx = .62, fy = .208, corner = "TOPRIGHT" },
-  -- Cadre a trois cases : texture 1024x256 etiree, reaffichee a ses vraies proportions ; par defaut centre au-dessus des barres
-  cadre = { file = "ornement-cadre", aspect = 3.309, corner = "TOP" }
+  -- Cadre allonge (desactive) : pour en remettre un, preparer l image avec scripts/hunter-icons-cadre.ts puis decommenter
+  -- cadre = { file = "ornement-cadre", aspect = 3.309, corner = "TOP" }
 }
 
 local function db()

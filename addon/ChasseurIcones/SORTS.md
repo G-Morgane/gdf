@@ -164,7 +164,8 @@ Découpées avec `--detoure` : le dessin garde sa forme ronde, le fond est trans
 
 ## Décor des barres d'action
 
-Trois éléments remplacent les griffons : `ornement-gauche` (la plume), `ornement-droite` (le lion) et `ornement-cadre`
-(le cadre à trois cases, 1024x256, préparé avec `bun scripts/hunter-icons-cadre.ts <image> ornement-cadre`).
-`/chi ornements` les déverrouille pour les glisser ; `/chi ornements taille 1.3` grossit les deux coins,
-`/chi ornements cadre 0.6` règle la largeur du cadre (ou `cadre 880x260` en pixels, ou la poignée du coin bas droit quand c'est déverrouillé), `/chi ornements cadre off` le masque, `/chi ornements reset` remet tout en place.
+Deux éléments remplacent les griffons : `ornement-gauche` (la plume) et `ornement-droite` (le lion).
+`/chi ornements` les déverrouille pour les glisser ; `/chi ornements taille 1.3` les grossit, `/chi ornements reset` remet tout en place.
+
+Un cadre allongé redimensionnable est prévu dans Ornements.lua mais désactivé (le panneau forestier a été retiré) : pour en
+remettre un, préparer l'image avec `bun scripts/hunter-icons-cadre.ts <image> ornement-cadre`, puis décommenter la ligne `cadre`.

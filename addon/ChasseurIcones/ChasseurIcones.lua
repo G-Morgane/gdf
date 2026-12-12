@@ -22,13 +22,17 @@ local function spellTexture(id)
   if GetSpellTexture then return GetSpellTexture(id) end
   return C_Spell and C_Spell.GetSpellTexture(id)
 end
-local function auraInfo(unit, index, filter)
-  if UnitAura then
-    local name, icon = UnitAura(unit, index, filter)
-    return name, icon
-  end
-  local a = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex(unit, index, filter)
+-- En combat, les auras peuvent etre protegees (« secretes ») : le jeu refuse de les lire a un addon et leve une
+-- erreur. On abandonne alors en silence (l'icone d'origine reste) ; le nom et l'icone peuvent aussi etre secrets.
+local function readAura(unit, index, filter)
+  if UnitAura then return UnitAura(unit, index, filter) end
+  local a = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex and C_UnitAuras.GetAuraDataByIndex(unit, index, filter)
   if a then return a.name, a.icon end
+end
+local function auraInfo(unit, index, filter)
+  local ok, name, icon = pcall(readAura, unit, index, filter)
+  if not ok or not name or secret(name) or secret(icon) then return end
+  return name, icon
 end
 
 -- Nom localise -> chemin de l'icone peinte

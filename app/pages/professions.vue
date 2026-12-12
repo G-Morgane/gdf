@@ -1,10 +1,12 @@
 <script setup lang="ts">
 /**
  * Les metiers : parchemin devant la taverne, comme les donjons. Trois feuillets :
- * - l'atelier : medaillons des metiers, puis le livre de recettes du metier choisi (artisans, objets, bouton commander) ;
+ * - l'atelier : barre de recherche avec suggestions, medaillons des metiers ; un metier choisi ouvre son livre a la place
+ *   (artisans, recettes, composants, bouton commander), avec un retour aux metiers ;
  * - les commandes : un membre demande un objet, un artisan s'en charge et le livre ;
  * - ce qui manque : metiers sans artisan, consommables de raid et pieces BiS que personne ne sait faire.
- * Onglet et metier sont dans l'adresse (?onglet=commandes, ?metier=alchimie) pour partager le lien.
+ * Tout est dans l'adresse pour partager le lien et revenir en arriere : ?onglet=commandes, ?metier=alchimie,
+ * ?recette=<nom> (recette mise en evidence dans le livre), ?cherche=<texte> (toutes les recettes trouvees).
  */
 definePageMeta({ layout: false })
 type Crafter = { name: string, className: string | null }
@@ -36,9 +38,17 @@ const groups = computed(() => (['craft', 'gather', 'secondary'] as const).map(ki
 
 // ----- recherche (tous metiers) et livre du metier choisi -----
 const q = ref('')
-const debounced = refDebounced(q, 250)
-const { data: found, status: searchStatus } = useFetch<Recipe[]>('/api/recipes', { query: { q: debounced }, default: () => [], watch: [debounced] })
-const searching = computed(() => debounced.value.trim().length >= 2)
+const searched = computed(() => String(route.query.cherche ?? '').trim())
+const { data: found, status: searchStatus } = useFetch<Recipe[]>('/api/recipes', { query: { q: searched }, default: () => [], watch: [searched] })
+const highlight = computed(() => String(route.query.recette ?? '') || null)
+// Ouvrir un livre ou des resultats : nouvelle entree d'historique (le retour arriere ramene aux metiers)
+const go = (query: Record<string, string | undefined>) => router.push({ query: { onglet: undefined, ...query } })
+const openProfession = (p: { slug: string }) => { q.value = ''; go({ metier: p.slug }) }
+const openRecipe = (r: Recipe) => { q.value = ''; go({ metier: professionSlug(r.professionName), recette: r.recipeName }) }
+const openResults = (text: string) => go({ cherche: text })
+// Le champ garde le texte cherche quand on arrive sur les resultats (lien partage, retour arriere)
+watch(searched, (v) => { if (v) q.value = v }, { immediate: true })
+const backToGrid = () => { q.value = ''; go({}) }
 
 const book = ref<Recipe[]>([])
 const bookLoading = ref(false)
@@ -48,11 +58,18 @@ watch(selected, async (p) => {
   bookLoading.value = true
   try { book.value = await $fetch<Recipe[]>('/api/recipes', { query: { profession: p.name } }) } finally { bookLoading.value = false }
 }, { immediate: true })
+// Recette choisie dans les suggestions : on la fait venir au milieu du livre une fois celui-ci charge
+watch([() => bookLoading.value, highlight], async ([loading, name]) => {
+  if (loading || !name || !import.meta.client) return
+  await nextTick()
+  document.querySelector(`[data-recipe="${CSS.escape(name)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+}, { immediate: true })
 const bookFilter = ref('')
+watch(selected, () => { bookFilter.value = '' })
 const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 const bookShown = computed(() => {
   const f = norm(bookFilter.value.trim())
-  return f ? book.value.filter(r => norm(r.recipeName).includes(f)) : book.value
+  return f ? book.value.filter(r => norm(r.recipeName).includes(f) || norm(r.nameEn ?? '').includes(f)) : book.value
 })
 
 // ----- commandes -----
@@ -149,24 +166,70 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
 
       <!-- ============ L'atelier ============ -->
       <template v-if="tab === 'atelier'">
-        <label class="pf-search">
-          <UIcon name="i-game-icons-magnifying-glass" class="size-5 shrink-0" />
-          <input v-model="q" type="search" placeholder="Qui sait faire… ? en français ou en anglais (croisé, crusader, flacon…)" aria-label="Chercher une recette" autocomplete="off">
-        </label>
+        <RecipeSearch v-model="q" :professions="professions" @recipe="openRecipe" @profession="openProfession" @search="openResults" />
 
-        <template v-if="searching">
-          <div class="pf-subtitle"><h2>Recettes trouvées</h2><span class="pf-rule" /></div>
+        <!-- Toutes les recettes trouvees (Entree dans la recherche) -->
+        <template v-if="searched">
+          <div class="pf-nav">
+            <button type="button" class="pf-back" @click="backToGrid"><UIcon name="i-lucide-arrow-left" class="size-4" /> Tous les métiers</button>
+          </div>
+          <div class="pf-subtitle"><h2>« {{ searched }} »</h2><span class="pf-rule" /><span class="pf-note">{{ found?.length ?? 0 }} recette{{ (found?.length ?? 0) > 1 ? 's' : '' }}</span></div>
           <RecipeLedger :recipes="found ?? []" show-profession @order="order" />
           <p v-if="searchStatus !== 'pending' && !found?.length" class="pf-hint">Personne dans la guilde ne connaît une recette de ce nom.</p>
         </template>
 
+        <!-- Livre d'un metier : remplace la grille, avec un retour -->
+        <section v-else-if="selected" class="pf-book">
+          <div class="pf-nav">
+            <button type="button" class="pf-back" @click="backToGrid"><UIcon name="i-lucide-arrow-left" class="size-4" /> Tous les métiers</button>
+          </div>
+          <header class="pf-book-title" :style="{ '--tint': professionDef(selected.name).tint }">
+            <span class="pf-medal-icon"><UIcon :name="professionDef(selected.name).icon" class="size-8" /></span>
+            <div>
+              <h2>{{ selected.name }}</h2>
+              <p class="pf-note">
+                {{ selected.artisans.length || 'Aucun' }} artisan{{ selected.artisans.length > 1 ? 's' : '' }}<template v-if="selected.recipeCount"> · {{ selected.recipeCount }} recette{{ selected.recipeCount > 1 ? 's' : '' }} connue{{ selected.recipeCount > 1 ? 's' : '' }}</template>
+              </p>
+            </div>
+          </header>
+
+          <ul v-if="selected.artisans.length" class="pf-artisans">
+            <li v-for="a in selected.artisans" :key="a.characterName">
+              <NuxtLink :to="`/roster/${a.characterName}`" class="pf-name" :style="classInk(a.className)">{{ a.characterName }}</NuxtLink>
+              <span class="pf-bar" :title="`${a.skill} / ${a.maxSkill}`"><span :style="{ width: `${pct(a.skill, PROFESSION_MAX_SKILL)}%` }" :class="{ 'is-max': a.skill >= PROFESSION_MAX_SKILL }" /></span>
+              <span class="pf-skill">{{ a.skill }}<small>/{{ a.maxSkill }}</small></span>
+            </li>
+          </ul>
+          <p v-else class="pf-hint">Personne dans la guilde n'a encore appris ce métier (ou son addon ne l'a pas remonté).</p>
+
+          <template v-if="selected.recipeCount">
+            <div class="pf-book-head">
+              <h3>Livre de recettes</h3>
+              <label class="pf-filter-field">
+                <UIcon name="i-lucide-filter" class="size-4 shrink-0" />
+                <input v-model="bookFilter" type="search" class="pf-filter" :placeholder="`Filtrer les recettes de ${selected.name.toLowerCase()}…`" aria-label="Filtrer ce livre">
+              </label>
+            </div>
+            <p v-if="bookLoading" class="pf-note mt-2">On feuillette le livre…</p>
+            <template v-else>
+              <RecipeLedger :recipes="bookShown" :highlight="highlight" @order="order" />
+              <p v-if="!bookShown.length" class="pf-note mt-2">Aucune recette de ce livre ne correspond.</p>
+            </template>
+          </template>
+          <p v-else-if="selected.artisans.length && selected.kind === 'craft'" class="pf-note mt-2">
+            Recettes inconnues : l'artisan doit ouvrir la fenêtre du métier en jeu pour que l'addon les note.
+          </p>
+        </section>
+
+        <!-- Grille des metiers -->
         <template v-else>
+          <p class="pf-hint is-small">Clique sur un métier pour ouvrir son livre de recettes.</p>
           <section v-for="g in groups" :key="g.kind">
             <div class="pf-subtitle"><h2>{{ g.label }}</h2><span class="pf-rule" /></div>
             <div class="pf-medals">
               <button
-                v-for="p in g.list" :key="p.slug" type="button" class="pf-medal" :class="{ 'is-on': selected?.slug === p.slug, 'is-empty': !p.artisans.length }"
-                :style="{ '--tint': professionDef(p.name).tint }" @click="setQuery({ metier: selected?.slug === p.slug ? undefined : p.slug })"
+                v-for="p in g.list" :key="p.slug" type="button" class="pf-medal" :class="{ 'is-empty': !p.artisans.length }"
+                :style="{ '--tint': professionDef(p.name).tint }" :aria-label="`Ouvrir le livre : ${p.name}`" @click="openProfession(p)"
               >
                 <span class="pf-medal-icon"><UIcon :name="professionDef(p.name).icon" class="size-7" /></span>
                 <span class="pf-medal-name">{{ p.name }}</span>
@@ -174,37 +237,10 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
                   <template v-if="p.artisans.length">{{ p.artisans.length }} artisan{{ p.artisans.length > 1 ? 's' : '' }}<template v-if="p.maxed"> · {{ p.maxed }} au max</template></template>
                   <template v-else>personne</template>
                 </span>
+                <span v-if="p.recipeCount" class="pf-medal-open">{{ p.recipeCount }} recette{{ p.recipeCount > 1 ? 's' : '' }} <UIcon name="i-lucide-chevron-right" class="size-3.5" /></span>
               </button>
             </div>
           </section>
-
-          <section v-if="selected" class="pf-book">
-            <div class="pf-subtitle">
-              <UIcon :name="professionDef(selected.name).icon" class="size-6 shrink-0" :style="{ color: professionDef(selected.name).tint }" />
-              <h2>{{ selected.name }}</h2><span class="pf-rule" />
-            </div>
-            <ul v-if="selected.artisans.length" class="pf-artisans">
-              <li v-for="a in selected.artisans" :key="a.characterName">
-                <NuxtLink :to="`/roster/${a.characterName}`" class="pf-name" :style="classInk(a.className)">{{ a.characterName }}</NuxtLink>
-                <span class="pf-bar" :title="`${a.skill} / ${a.maxSkill}`"><span :style="{ width: `${pct(a.skill, PROFESSION_MAX_SKILL)}%` }" :class="{ 'is-max': a.skill >= PROFESSION_MAX_SKILL }" /></span>
-                <span class="pf-skill">{{ a.skill }}<small>/{{ a.maxSkill }}</small></span>
-              </li>
-            </ul>
-            <p v-else class="pf-hint">Personne dans la guilde n'a encore appris ce métier (ou son addon ne l'a pas remonté).</p>
-
-            <template v-if="selected.recipeCount">
-              <div class="pf-book-head">
-                <h3>Livre de recettes <small>{{ selected.recipeCount }}</small></h3>
-                <input v-model="bookFilter" type="search" class="pf-filter" placeholder="Filtrer…" aria-label="Filtrer les recettes">
-              </div>
-              <p v-if="bookLoading" class="pf-note">On feuillette le livre…</p>
-              <RecipeLedger v-else :recipes="bookShown" @order="order" />
-            </template>
-            <p v-else-if="selected.artisans.length && selected.kind === 'craft'" class="pf-note mt-2">
-              Recettes inconnues : l'artisan doit ouvrir la fenêtre du métier en jeu pour que l'addon les note.
-            </p>
-          </section>
-          <p v-else class="pf-hint">Choisis un métier pour ouvrir son livre de recettes.</p>
         </template>
       </template>
 
@@ -385,14 +421,8 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
 .pf-tab b { min-width: 1.2rem; padding: 0 0.3rem; border-radius: 9999px; font-size: 0.75rem; text-align: center; color: #f6e7c8; background: #8a5a1c; font-variant-numeric: tabular-nums; }
 .pf-tab b.is-warn { background: #9a2a1a; }
 
-.pf-search {
-  display: flex; align-items: center; gap: 0.5rem;
-  margin-top: 0.9rem; padding: 0.25rem 0.3rem;
-  border-bottom: 1px dashed rgb(90 55 25 / 0.55); color: #8b2a22;
-}
-.pf-search:focus-within { border-bottom-style: solid; border-color: #8b2a22; }
-.pf-search input, .pf-filter { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-family: 'Alegreya', Georgia, serif; font-size: 1rem; font-weight: 700; color: #3a1f0f; }
-.pf-search input::placeholder, .pf-filter::placeholder { color: rgb(106 74 42 / 0.7); font-style: italic; font-weight: 500; }
+.pf-filter { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; font-family: 'Alegreya', Georgia, serif; font-size: 1rem; font-weight: 700; color: #3a1f0f; }
+.pf-filter::placeholder { color: rgb(106 74 42 / 0.7); font-style: italic; font-weight: 500; }
 
 .pf-subtitle { display: flex; align-items: center; gap: 0.75rem; margin: 1.2rem 0 0.3rem; }
 .pf-subtitle h2 { font-family: 'Alegreya', Georgia, serif; font-size: clamp(1.2rem, 2.1vw, 1.5rem); font-style: italic; font-weight: 800; color: #4a1f0e; white-space: nowrap; }
@@ -407,8 +437,8 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
   text-align: center;
   transition: background 0.15s, border-color 0.15s, transform 0.15s;
 }
-.pf-medal:hover { background: rgb(120 70 30 / 0.1); transform: translateY(-1px); }
-.pf-medal.is-on { background: rgb(120 70 30 / 0.16); border-color: rgb(106 68 38 / 0.45); }
+.pf-medal { cursor: pointer; }
+.pf-medal:hover { background: rgb(120 70 30 / 0.12); border-color: rgb(106 68 38 / 0.35); transform: translateY(-1px); }
 .pf-medal-icon {
   display: flex; align-items: center; justify-content: center;
   width: 3.4rem; height: 3.4rem; border-radius: 9999px;
@@ -421,12 +451,23 @@ const pct = (a: number, b: number) => Math.min(100, Math.round(100 * a / (b || P
 .pf-medal-meta { font-size: 0.75rem; color: #6a4426; }
 .pf-medal.is-empty .pf-medal-meta { font-style: italic; color: #9a2a1a; }
 
-.pf-book { margin-top: 0.5rem; }
+.pf-book { margin-top: 0.25rem; }
+.pf-nav { display: flex; margin-top: 0.75rem; }
+.pf-back { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.2rem 0.6rem 0.2rem 0.4rem; border-radius: 9999px; font-family: 'Alegreya', Georgia, serif; font-size: 0.92rem; font-weight: 700; color: #8b2a22; }
+.pf-back:hover { background: rgb(120 70 30 / 0.12); }
+.pf-book-title { display: flex; align-items: center; gap: 0.9rem; margin: 0.5rem 0 0.6rem; padding-bottom: 0.5rem; border-bottom: 2px solid rgb(106 68 38 / 0.3); }
+.pf-book-title h2 { font-family: 'Alegreya', Georgia, serif; font-size: clamp(1.5rem, 2.8vw, 2rem); font-style: italic; font-weight: 800; line-height: 1; color: #4a1f0e; }
+.pf-book-title .pf-medal-icon { width: 3.8rem; height: 3.8rem; }
+.pf-filter-field { display: flex; flex: 1; align-items: center; gap: 0.4rem; max-width: 22rem; margin-left: auto; padding: 0.2rem 0.5rem; border: 1px solid rgb(106 68 38 / 0.4); border-radius: 0.4rem; background: rgb(255 248 230 / 0.45); color: #8b2a22; }
+.pf-filter-field:focus-within { border-color: #8b2a22; }
+.pf-medal-open { display: inline-flex; align-items: center; gap: 0.1rem; margin-top: 0.1rem; font-size: 0.75rem; font-weight: 700; color: #8b2a22; opacity: 0.75; transition: opacity 0.15s; }
+.pf-medal:hover .pf-medal-open { opacity: 1; text-decoration: underline; }
+.pf-hint.is-small { margin-top: 0.9rem; font-size: 1rem; }
 .pf-artisans { display: grid; gap: 0.3rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); margin-top: 0.4rem; }
 .pf-artisans li { display: flex; align-items: center; gap: 0.6rem; }
 .pf-name { font-family: 'Almendra', 'Alegreya', Georgia, serif; font-weight: 700; color: color-mix(in srgb, var(--class) 55%, #2a1206); }
 .pf-name:hover { text-decoration: underline; }
-.pf-artisans .pf-name { width: 8rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-artisans .pf-name { width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-bar { flex: 1; height: 0.4rem; border-radius: 9999px; background: rgb(255 245 225 / 0.55); box-shadow: inset 0 0 0 1px rgb(58 31 15 / 0.3); overflow: hidden; }
 .pf-bar span { display: block; height: 100%; background: #a0702c; }
 .pf-bar span.is-max { background: #5d8a2c; }

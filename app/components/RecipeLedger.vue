@@ -8,7 +8,7 @@ type Recipe = {
   recipeName: string, nameEn?: string | null, professionName: string, recipeId?: number | null, itemId: number | null,
   icon: string | null, quality: number | null, reagents?: Reagent[], effect?: string | null, crafters: Array<{ name: string, className: string | null }>
 }
-defineProps<{ recipes: Recipe[], showProfession?: boolean }>()
+defineProps<{ recipes: Recipe[], showProfession?: boolean, highlight?: string | null }>()
 const emit = defineEmits<{ order: [Recipe] }>()
 
 // Commun ou inconnu : encre sombre (le blanc du jeu ne se lit pas sur le parchemin)
@@ -21,7 +21,7 @@ const sameName = (r: Recipe) => !r.nameEn || r.nameEn.toLowerCase() === r.recipe
 
 <template>
   <ul class="rl">
-    <li v-for="r in recipes" :key="r.professionName + r.recipeName" class="rl-row">
+    <li v-for="r in recipes" :key="r.professionName + r.recipeName" class="rl-row" :class="{ 'is-highlight': highlight === r.recipeName }" :data-recipe="r.recipeName">
       <a :href="wowheadLink(r) ?? undefined" target="_blank" rel="noopener" class="rl-icon" :style="{ '--q': QUALITY_COLORS[r.quality ?? 1] }" :aria-label="`${r.recipeName} sur Wowhead`">
         <img v-if="r.icon" :src="itemIconUrl(r.icon, 'medium')" alt="" loading="lazy" draggable="false">
         <UIcon v-else :name="professionDef(r.professionName).icon" class="size-5" />
@@ -50,6 +50,10 @@ const sameName = (r: Recipe) => !r.nameEn || r.nameEn.toLowerCase() === r.recipe
 <style scoped>
 .rl { display: grid; margin-top: 0.3rem; }
 .rl-row { display: flex; align-items: flex-start; gap: 0.7rem; padding: 0.5rem 0.3rem; border-bottom: 1px solid rgb(106 68 38 / 0.22); }
+/* Recette choisie dans les suggestions : surlignee, comme passee au crayon */
+.rl-row.is-highlight { border-radius: 0.3rem; background: rgb(224 169 42 / 0.22); box-shadow: inset 3px 0 0 #b5652b; animation: rl-flash 1.6s ease-out; }
+@keyframes rl-flash { from { background: rgb(224 169 42 / 0.55); } }
+@media (prefers-reduced-motion: reduce) { .rl-row.is-highlight { animation: none; } }
 .rl-icon {
   display: flex; flex-shrink: 0; align-items: center; justify-content: center;
   width: 2.2rem; height: 2.2rem; margin-top: 0.1rem;

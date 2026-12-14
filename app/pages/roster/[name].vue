@@ -346,7 +346,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
                     <td class="text-right tabular-nums" :class="f.avoidRatio != null && f.avoidRatio >= 1.5 && 'text-red-500'">{{ f.avoidRatio != null ? `${String(f.avoidRatio).replace('.', ',')}×` : '' }}</td>
                     <td class="text-center whitespace-nowrap">
                       <template v-if="f.consumables">
-                        <UIcon name="i-game-icons-potion-ball" class="size-4 align-middle" :class="ok(f.consumables.flask || (f.consumables.battleElixir && f.consumables.guardianElixir))" title="Flacon ou élixirs" />
+                        <UIcon name="i-game-icons-potion-ball" class="size-4 align-middle" :class="ok(f.consumables.flask || (f.consumables.elixir ?? (f.consumables.battleElixir || f.consumables.guardianElixir)))" title="Flacon ou élixirs" />
                         <UIcon name="i-game-icons-meat" class="ml-1 size-4 align-middle" :class="ok(f.consumables.food)" title="Nourriture" />
                         <UIcon name="i-game-icons-stone-sphere" class="ml-1 size-4 align-middle" :class="ok(f.consumables.weapon)" title="Huile, pierre ou poison" />
                         <span class="bk-muted ml-1 tabular-nums" title="Potions et runes utilisées">{{ f.consumables.potions + f.consumables.protection }}</span>

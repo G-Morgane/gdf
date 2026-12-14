@@ -130,7 +130,7 @@ export const RULES: Rule[] = [
       return {
         impact: cap(15 + 45 * (1 - r)),
         message: `Flacon ou élixirs absents sur ${pct(1 - r)} des combats.`,
-        tip: 'Avant chaque boss : un flacon, ou un élixir de bataille et un élixir de gardien. Ils durent 1 h, les relancer à la pause.'
+        tip: 'Avant chaque boss : un flacon, ou au moins un élixir adapté à ton rôle. Les élixirs durent 1 h, les relancer à la pause.'
       }
     }
   },

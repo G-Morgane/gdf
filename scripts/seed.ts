@@ -7,7 +7,7 @@ import { drizzle } from 'drizzle-orm/postgres-js'
 import postgres from 'postgres'
 import * as schema from '../server/db/schema'
 import { generateAdvice, windowsFrom } from '../server/utils/advice'
-import { checkConsumables } from '../server/utils/consumables'
+import { checkConsumables, hasElixirCoverage } from '../server/utils/consumables'
 import { AVOIDABLE_ABILITIES, CLASS_COOLDOWNS, cooldownUsage, median, type PerfDetails } from '../server/utils/gameplay'
 import type { CompositionMember, EquipmentItem } from '../server/db/schema'
 import { averageItemLevel, equipItem } from '../server/utils/loot'
@@ -293,7 +293,7 @@ async function main() {
         }
         const details: PerfDetails = {
           kill: f.kill, durationSec, consumables,
-          flask: consumables.flask || (consumables.battleElixir && consumables.guardianElixir), food: consumables.food,
+          flask: hasElixirCoverage(consumables), food: consumables.food,
           cooldowns: cooldownUsage(m.className, casts, durationSec).filter(c => (talents[m.name] ?? []).includes(c.name)),
           deathEvents,
           avoidable: avoidList.length ? { amount: Math.round(2500 * (1.7 - t.aware) * between(0.6, 1.4)), raidMedian: 0, topAbility: pick(avoidList) } : undefined,

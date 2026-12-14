@@ -5,7 +5,7 @@
  * formes des tables (entries, killingBlow, auras) au premier rapport.
  */
 import { eq } from 'drizzle-orm'
-import { checkConsumables, POTION_CASTS, PROTECTION_CASTS } from './consumables'
+import { checkConsumables, hasElixirCoverage, POTION_CASTS, PROTECTION_CASTS } from './consumables'
 import { ALL_COOLDOWN_NAMES, AVOIDABLE_ABILITIES, cooldownUsage, median, type PerfDetails } from './gameplay'
 import { generateAdvice, windowsFrom } from './advice'
 
@@ -107,7 +107,7 @@ export async function syncWclReport(code: string) {
         kill: f.kill,
         durationSec,
         consumables,
-        flask: consumables.flask || (consumables.battleElixir && consumables.guardianElixir),
+        flask: hasElixirCoverage(consumables),
         food: consumables.food,
         cooldowns: cooldownUsage(className, castNames, durationSec),
         deathEvents: myDeaths.map(d => {

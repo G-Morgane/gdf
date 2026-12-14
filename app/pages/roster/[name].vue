@@ -2,11 +2,13 @@
 import type { EquipmentItem } from '~~/server/db/schema'
 
 const route = useRoute()
-const { data, error, refresh } = await useFetch(`/api/characters/${route.params.name}`)
+// Sans bloquer la navigation : le livre tourne la page tout de suite, la fiche s'ecrit des que les donnees arrivent
+// (sinon le registre restait affiche le temps de la requete et on recliquait)
+const { data, error, refresh } = await useFetch(`/api/characters/${route.params.name}`, { lazy: true })
 const avatarOpen = ref(false)
 const toast = useToast()
 const { formatDate } = useWow()
-if (error.value) throw createError({ statusCode: 404, statusMessage: 'Personnage inconnu' })
+watch(error, (e) => { if (e) showError({ statusCode: 404, statusMessage: 'Personnage inconnu' }) }, { immediate: true })
 const c = computed(() => data.value!.character)
 
 // Chaque onglet est une double page du livre (pages/roster.vue), l'onglet est garde dans l'URL (?tab=combats).
@@ -24,10 +26,10 @@ watchEffect(() => {
     prevLabel: prev ? prev.label : 'Registre de la guilde',
     next: next ? tabTo(next.id) : null,
     nextLabel: next?.label,
-    foot: [c.value.name, BOOK_TABS[i]!.label]
+    foot: [data.value?.character.name ?? String(route.params.name), BOOK_TABS[i]!.label]
   }
 })
-useHead({ title: () => c.value.name })
+useHead({ title: () => data.value?.character.name ?? String(route.params.name) })
 
 const byProfession = computed(() => {
   const out: Record<string, string[]> = {}
@@ -250,7 +252,7 @@ const ok = (v?: boolean | null) => v == null ? 'text-neutral-600' : v ? 'text-gr
       <BookPage side="left" title="Pour progresser">
         <p v-if="!a" class="bk-muted">Aucun combat loggé pour l'instant.</p>
         <template v-else>
-          <p class="bk-muted mb-2">Sur les {{ a.reports }} derniers raids ({{ a.fights }} combats).</p>
+          <p class="bk-muted mb-2">{{ a.reports > 1 ? `Sur les ${a.reports} derniers raids` : 'Sur le dernier raid' }} ({{ a.fights }} combats).</p>
           <ol v-if="a.top.length" class="space-y-3">
             <li v-for="(t, i) in a.top" :key="t.rule" class="bk-advice">
               <div class="flex items-center gap-2">

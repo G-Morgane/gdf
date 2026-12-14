@@ -86,6 +86,13 @@ async function saveCharacter(c: CharacterPayload, source: string) {
     takenAt: c.exportedAt ? new Date(c.exportedAt * 1000) : new Date()
   })
 
+  // Metier oublie : l'export donne la liste complete des metiers appris, on retire les autres (et leurs recettes).
+  // Liste vide = metiers inconnus (inspection d'un membre), on ne touche a rien.
+  if (c.professions.length) {
+    const names = c.professions.map(p => p.name)
+    await db.delete(schema.professions).where(and(eq(schema.professions.characterId, characterId), notInArray(schema.professions.name, names)))
+    await db.delete(schema.recipes).where(and(eq(schema.recipes.characterId, characterId), notInArray(schema.recipes.professionName, names)))
+  }
   for (const p of c.professions) {
     await db.insert(schema.professions).values({ characterId, name: p.name, skillLineId: p.skillLineId, skill: p.skill, maxSkill: p.maxSkill, updatedAt: new Date() })
       .onConflictDoUpdate({ target: [schema.professions.characterId, schema.professions.name], set: { skill: p.skill, maxSkill: p.maxSkill, skillLineId: p.skillLineId, updatedAt: new Date() } })

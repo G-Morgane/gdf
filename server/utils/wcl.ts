@@ -36,9 +36,9 @@ export async function wclQuery<T>(query: string, variables: Record<string, unkno
 }
 
 export const GUILD_REPORTS_QUERY = /* GraphQL */ `
-  query GuildReports($guildId: Int!, $limit: Int!) {
+  query GuildReports($guildId: Int, $userId: Int, $limit: Int!) {
     reportData {
-      reports(guildID: $guildId, limit: $limit) {
+      reports(guildID: $guildId, userID: $userId, limit: $limit) {
         data { code title startTime endTime zone { name } }
       }
     }

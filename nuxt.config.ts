@@ -2,7 +2,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-09-01',
   devtools: { enabled: true },
   modules: ['@nuxt/ui', 'nuxt-auth-utils', '@vueuse/nuxt'],
-  css: ['~/assets/css/main.css'],
+  css: ['~/assets/css/main.css', '~/assets/css/spec-sheet.css'],
   // Interface facon jeu : toujours en sombre
   colorMode: { preference: 'dark', fallback: 'dark' },
   runtimeConfig: {

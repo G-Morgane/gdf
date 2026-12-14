@@ -1,7 +1,8 @@
 import { and, eq } from 'drizzle-orm'
 import type { EquipmentItem } from '../db/schema'
-import type { Role } from './wowheadBis'
+import { DUNGEON_ZONES, type Role } from './wowheadBis'
 import { sameItem } from './loot'
+import { DUNGEON_NAMES } from './dungeonBosses'
 
 /** Ligne de liste BiS de spe, avec l'objet du catalogue. */
 export interface SpecBisRow {
@@ -120,13 +121,13 @@ export function gearRanks(equipment: EquipmentItem[], rows: SpecBisRow[]): Recor
  */
 export function dungeonPriorities<U extends Upgrade>(upgrades: U[]): Array<DungeonPriority & { upgrades: U[] }> {
   const byZone = new Map<number, U[]>()
-  for (const u of upgrades) if (u.sourceType === 'dungeon' && u.zoneId != null) (byZone.get(u.zoneId) ?? byZone.set(u.zoneId, []).get(u.zoneId)!).push(u)
+  for (const u of upgrades) if (u.zoneId != null && (u.sourceType === 'dungeon' || DUNGEON_ZONES.has(u.zoneId))) (byZone.get(u.zoneId) ?? byZone.set(u.zoneId, []).get(u.zoneId)!).push(u)
   const out: Array<DungeonPriority & { upgrades: U[] }> = []
   for (const [zoneId, list] of byZone) {
     const best: Record<string, number> = {}
     for (const u of list) best[u.slot] = Math.max(best[u.slot] ?? 0, u.value)
     out.push({
-      zoneId, zoneName: list[0]!.zoneName ?? `Zone ${zoneId}`, score: Object.values(best).reduce((s, v) => s + v, 0), slots: Object.keys(best).length,
+      zoneId, zoneName: DUNGEON_NAMES[zoneId] ?? list[0]!.zoneName ?? `Zone ${zoneId}`, score: Object.values(best).reduce((s, v) => s + v, 0), slots: Object.keys(best).length,
       bosses: [...new Set(list.map(u => u.sourceName).filter((b): b is string => !!b))], upgrades: list
     })
   }

@@ -66,8 +66,8 @@ const SECTION_SLOTS: Record<string, string> = {
   'Wands': 'RANGED', 'Idols': 'RANGED', 'Librams': 'RANGED', 'Totems': 'RANGED', 'Relics': 'RANGED'
 }
 
-/** Zones de donjon Classic (ids Wowhead). */
-export const DUNGEON_ZONES = new Set([209, 491, 717, 718, 719, 721, 722, 796, 1176, 1337, 1477, 1581, 1583, 1584, 2017, 2057, 2100, 2437, 2557])
+/** Zones de donjon (ids Wowhead), nouveaux donjons de Forever compris. */
+export const DUNGEON_ZONES = new Set(Object.keys(DUNGEON_NAMES).map(Number))
 /** Zones de raid Classic. */
 export const RAID_ZONES = new Set([1977, 2159, 2677, 2717, 3428, 3429, 3456])
 

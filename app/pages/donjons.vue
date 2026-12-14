@@ -24,7 +24,21 @@ async function sync() {
 // Donjon choisi : dans l'adresse (?d=zoneId), pour pouvoir partager le lien
 const dungeons = computed(() => data.value?.dungeons ?? [])
 const selected = computed(() => dungeons.value.find(d => String(d.zoneId) === route.query.d) ?? null)
+// Fiche du donjon (niveaux, lieu, duree, boss), meme si personne n'y cherche rien
+const info = computed(() => DUNGEON_BY_ZONE[Number(route.query.d)] ?? null)
 const choose = (zoneId: number) => router.replace({ query: { d: zoneId } })
+
+// Membres dont le niveau tombe dans la tranche du donjon
+const atLevel = (d: DungeonInfo) => (data.value?.roster ?? []).filter(c => c.level >= d.minLevel && c.level <= d.maxLevel).sort((a, b) => b.level - a.level)
+const needsOf = (zoneId: number) => dungeons.value.find(d => d.zoneId === zoneId)?.players ?? 0
+const bands = computed(() => {
+  let min = 0
+  return DUNGEON_BANDS.map((b) => {
+    const list = DUNGEON_CATALOG.filter(d => d.minLevel > min && d.minLevel <= b.max)
+    min = b.max
+    return { ...b, list }
+  })
+})
 
 // Recherche : tape un bout du nom, Entree prend le premier
 const search = ref('')
@@ -34,7 +48,8 @@ const matches = computed(() => {
   return q ? dungeons.value.filter(d => norm(d.zoneName).includes(q)) : dungeons.value
 })
 function chooseFirst() {
-  const d = matches.value[0]
+  const q = norm(search.value.trim())
+  const d = matches.value[0] ?? (q ? DUNGEON_CATALOG.find(c => norm(c.name).includes(q)) : undefined)
   if (d) { choose(d.zoneId); search.value = '' }
 }
 
@@ -69,12 +84,17 @@ const ROLE_ORDER: Record<string, number> = { Tank: 0, Healer: 1, Melee: 2, Range
           <p v-if="!matches.length" class="dg-note">Personne ne cherche rien dans un donjon qui porte ce nom.</p>
         </div>
 
-        <template v-if="selected">
+        <template v-if="info">
           <div class="dg-subtitle">
-            <h2>{{ selected.zoneName }}</h2>
+            <h2>{{ info.name }}</h2>
+            <span v-if="info.isNew" class="dg-new">Nouveau dans Forever</span>
             <span class="dg-rule" />
           </div>
-          <p class="dg-note">
+          <DungeonFacts :dungeon="info" />
+        </template>
+
+        <template v-if="selected">
+          <p class="dg-note mt-2">
             {{ selected.players }} membre{{ selected.players > 1 ? 's' : '' }} y {{ selected.players > 1 ? 'cherchent' : 'cherche' }} quelque chose.
             Objets du guide Wowhead de leur spé, et de leur liste BiS perso (marqués d'une étoile).
           </p>
@@ -127,6 +147,16 @@ const ROLE_ORDER: Record<string, number> = { Tank: 0, Healer: 1, Melee: 2, Range
             <li v-if="selected.group.length < 5" class="dg-note">Il manque {{ 5 - selected.group.length }} joueur{{ 5 - selected.group.length > 1 ? 's' : '' }} d'un rôle utile.</li>
           </ul>
         </template>
+        <template v-else-if="info">
+          <p class="dg-note mt-2">Personne n'y cherche d'objet du guide de sa spé ni de sa liste BiS.</p>
+          <p class="dg-level">
+            <template v-if="atLevel(info).length">
+              Au bon niveau :
+              <template v-for="(c, k) in atLevel(info)" :key="c.name"><template v-if="k">, </template><NuxtLink :to="`/roster/${c.name}`" class="dg-name" :style="{ '--class': CLASS_COLORS[c.className ?? ''] ?? '#6a4426' }">{{ c.name }}</NuxtLink> <span class="dg-boss">({{ c.level }})</span></template>.
+            </template>
+            <template v-else>Aucun membre entre les niveaux {{ info.minLevel }} et {{ info.maxLevel }}.</template>
+          </p>
+        </template>
         <p v-else class="dg-hint">Choisis un donjon : la taverne te dit qui y traîner.</p>
 
         <p v-if="data.unmapped.length" class="dg-note mt-4">
@@ -135,6 +165,34 @@ const ROLE_ORDER: Record<string, number> = { Tank: 0, Healer: 1, Melee: 2, Range
           Leur liste BiS perso compte quand même.
         </p>
       </template>
+
+      <!-- Tous les donjons, par tranche de niveau -->
+      <div class="dg-subtitle mt-6">
+        <h2>Tous les donjons</h2>
+        <span class="dg-rule" />
+      </div>
+      <p class="dg-note">Niveaux et lieux du guide Wowhead Forever. Durées d'un tour complet avec un groupe au niveau, à titre indicatif.</p>
+      <section v-for="b in bands" :key="b.label" class="dg-band">
+        <h3>{{ b.label }}</h3>
+        <ul>
+          <li v-for="d in b.list" :key="d.zoneId">
+            <button type="button" class="dg-row" :class="{ 'is-on': info?.zoneId === d.zoneId }" @click="choose(d.zoneId); scrollTo({ top: 0, behavior: 'smooth' })">
+              <span class="dg-row-name">
+                {{ d.name }}
+                <span v-if="d.isNew" class="dg-new">Nouveau</span>
+              </span>
+              <span class="dg-row-lvl">{{ d.minLevel }}-{{ d.maxLevel }}</span>
+              <span class="dg-row-loc">{{ d.location }}</span>
+              <span class="dg-row-time">~{{ dungeonDuration(d.minutes) }}</span>
+              <span class="dg-row-boss">{{ d.bosses }} boss</span>
+              <span class="dg-row-who" :title="`${atLevel(d).length} au bon niveau, ${needsOf(d.zoneId)} y cherchent un objet`">
+                <UIcon name="i-lucide-users" class="size-3.5" /> {{ atLevel(d).length }}
+                <template v-if="needsOf(d.zoneId)"><UIcon name="i-game-icons-swap-bag" class="size-3.5 ml-1" /> {{ needsOf(d.zoneId) }}</template>
+              </span>
+            </button>
+          </li>
+        </ul>
+      </section>
     </ParchmentSheet>
   </TavernScene>
 </template>
@@ -219,4 +277,43 @@ const ROLE_ORDER: Record<string, number> = { Tank: 0, Healer: 1, Melee: 2, Range
 .dg-boss { font-weight: 400; font-style: italic; color: #6a4426; }
 .dg-group { display: grid; gap: 0.3rem 1.5rem; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); margin-top: 0.5rem; }
 .dg-group li { display: flex; align-items: center; gap: 0.5rem; }
+.dg-new {
+  padding: 0.05rem 0.45rem;
+  border-radius: 9999px;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-style: normal;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #f1dcb4;
+  background: #2f5a3a;
+}
+.dg-level { margin-top: 0.4rem; font-family: 'Alegreya', Georgia, serif; color: #3a1f0f; }
+.dg-band { margin-top: 0.8rem; }
+.dg-band h3 { font-family: 'Alegreya', Georgia, serif; font-size: 1.05rem; font-style: italic; font-weight: 800; color: #6b3424; }
+.dg-row {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1.3fr) 3.5rem minmax(12rem, 2fr) 4.5rem 4rem 4.5rem;
+  align-items: baseline;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.3rem 0.4rem;
+  border-bottom: 1px solid rgb(106 68 38 / 0.18);
+  text-align: left;
+  font-family: 'Alegreya', Georgia, serif;
+  font-size: 0.92rem;
+  color: #3a1f0f;
+}
+.dg-row:hover { background: rgb(120 70 30 / 0.08); }
+.dg-row.is-on { background: rgb(107 52 36 / 0.14); }
+.dg-row-name { display: flex; align-items: center; gap: 0.4rem; font-weight: 700; }
+.dg-row-lvl { font-variant-numeric: tabular-nums; color: #8b2a22; font-weight: 700; }
+.dg-row-loc, .dg-row-boss { font-style: italic; color: #6a4426; }
+.dg-row-time { font-variant-numeric: tabular-nums; }
+.dg-row-who { display: inline-flex; align-items: center; gap: 0.15rem; justify-content: flex-end; color: #6a4426; font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) {
+  .dg-row { grid-template-columns: 1fr auto; }
+  .dg-row-loc, .dg-row-boss { grid-column: 1; }
+}
 </style>

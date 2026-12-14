@@ -257,3 +257,34 @@ Les montures sont aussi reconnues par leur nom, pour le bouton posé depuis le j
 | Détection des morts-vivants | 5502 | `detection-des-morts-vivants.tga` |
 | Invocation d'un cheval de guerre | 13819 | `cheval-de-guerre.tga` |
 | Invocation de destrier | 23214 | `destrier.tga` |
+
+## Ornements de la barre
+
+Quatre angles autour du bloc des barres du bas, à la place des griffons : `hg`, `hd`, `bg`, `bd` (haut gauche, haut droite, bas gauche, bas droite). Chaque dessin se retourne tout seul pour épouser son coin. Les réglages sont gardés par classe : le chasseur a la plume (bas gauche) et le lion (haut droite), le paladin a les ailes en haut et les lys en bas.
+
+| Dessin | Fichier | Coin peint |
+|---|---|---|
+| `aile` | `ornement-aile.tga` | haut gauche |
+| `aile-ornee` | `ornement-aile-ornee.tga` | haut gauche |
+| `lys` | `ornement-lys.tga` | bas gauche |
+| `plume` | `ornement-gauche.tga` | bas gauche |
+| `lion` | `ornement-droite.tga` | haut droite |
+
+Commandes : `/chi ornements hg cache` (ou `montre`), `/chi ornements hg aile-ornee` (change le dessin), `/chi ornements hg miroir v` (retourne en plus du sens automatique : `h`, `v`, `hv`, `aucun`), `/chi ornements liste`, `/chi ornements taille 1.2`, `/chi ornements` (déverrouiller pour glisser), `/chi ornements reset`.
+
+Nouvel ornement : `bun scripts/plume-ornement.ts <image transparente> ornement-<nom>`, qui affiche le croisement des tiges (`fx`, `fy`) à reporter dans `DESSINS` (Ornements.lua).
+
+## Alertes du paladin tank (Gardien.lua)
+
+Un cadre déplaçable, visible seulement sur un paladin. Chaque bloc n'apparaît que s'il a quelque chose à dire :
+
+- **Fureur vertueuse absente** : bandeau rouge quand le sort est connu mais pas actif, en combat ou en groupe (`/chi gardien fureur toujours` ou `jamais` pour changer).
+- **Longanimité** : sablier et temps restant de l'affaiblissement (Rempart de templier et Bouclier divin bloqués).
+- **Bouclier sacré** : 4 boucliers allumés selon les charges restantes, et le temps restant. Reste visible, éteint, quand le sort est connu.
+- **Redoute** : 5 gemmes pour les blocages restants, le compte et la barre du temps.
+
+Auras lues par le nom tiré de l'id (25780, 25771, 20925, 20128), avec le nom français en secours. Si le client ne donne pas le nombre de charges, toutes les charges sont montrées allumées. À vérifier en jeu.
+
+Commandes : `/chi gardien` (déverrouiller pour glisser, tous les blocs montrés), `/chi gardien test` (15 s de démonstration), `/chi gardien cache`, `/chi gardien reset`.
+
+Textures (`gardien-*.tga`) converties par `bun scripts/plume-ornement.ts <image> <fichier> --rogne --taille=128` (barre : `--taille=512x32`).

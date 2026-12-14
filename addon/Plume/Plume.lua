@@ -304,6 +304,8 @@ SlashCmdList.PLUME = function(msg)
     ns.FauconCommand(rest, say)
   elseif (sub == "ornements" or sub == "griffons") and ns.OrnementCommand then
     ns.OrnementCommand(rest, say)
+  elseif sub == "gardien" and ns.GardienCommand then
+    ns.GardienCommand(rest, say)
   elseif sub == "opie" and ns.OPieCommand then
     ns.OPieCommand(rest, say)
   elseif msg == "macros perso" or msg == "macros tout" then
@@ -345,6 +347,6 @@ SlashCmdList.PLUME = function(msg)
     refreshAll()
     say(enabled() and "pack active." or "pack coupe, icones d'origine.")
   else
-    say("/chi pour activer ou couper, /chi verif pour verifier les sorts, /chi macros pour le detail des macros (macros tout | macros perso),/chi faucon [duree N | reset | cache | test] pour le suivi des faucons, /chi ornements [taille N | reset | off | on] pour les ornements de la barre, /chi opie [nom du sort] pour verifier les anneaux d'OPie.")
+    say("/chi pour activer ou couper, /chi verif pour verifier les sorts, /chi macros pour le detail des macros (macros tout | macros perso),/chi faucon [duree N | reset | cache | test] pour le suivi des faucons, /chi ornements [liste | taille N | reset | off | on | hg|hd|bg|bd cache|montre|miroir|dessin] pour les ornements de la barre, /chi gardien [fureur combat|toujours|jamais | test | cache | reset] pour les alertes du paladin tank, /chi opie [nom du sort] pour verifier les anneaux d'OPie.")
   end
 end

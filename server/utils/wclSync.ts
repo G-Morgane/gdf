@@ -144,11 +144,13 @@ export async function syncWclReport(code: string) {
 export async function syncWcl(limit = 10) {
   const { wcl } = useRuntimeConfig()
   const db = useDb()
-  const res = await wclQuery<any>(GUILD_REPORTS_QUERY, { guildId: Number(wcl.guildId), limit })
+  // Rapports de la guilde, sinon ceux d'un uploadeur (logs non rattaches a une guilde sur WCL)
+  const res = await wclQuery<any>(GUILD_REPORTS_QUERY, wcl.guildId ? { guildId: Number(wcl.guildId), limit } : { userId: Number(wcl.userId), limit })
   const done: string[] = []
   for (const r of res.reportData.reports.data as Array<{ code: string, startTime: number, endTime: number }>) {
     const known = await db.query.logReports.findFirst({ where: eq(schema.logReports.code, r.code) })
-    if (r.startTime < LOGS_SINCE.getTime()) continue
+    // Upload rate (debut = fin, aucun combat) : rien a importer
+    if (r.startTime < LOGS_SINCE.getTime() || r.endTime <= r.startTime) continue
     if (known?.endAt && known.endAt.getTime() >= r.endTime) continue
     await syncWclReport(r.code)
     done.push(r.code)

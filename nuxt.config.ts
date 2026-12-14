@@ -28,7 +28,9 @@ export default defineNuxtConfig({
     wcl: {
       clientId: process.env.WCL_CLIENT_ID ?? '',
       clientSecret: process.env.WCL_CLIENT_SECRET ?? '',
-      guildId: process.env.WCL_GUILD_ID ?? ''
+      guildId: process.env.WCL_GUILD_ID ?? '',
+      // Repli sans guilde WCL : rapports de cet uploadeur (id du profil WCL)
+      userId: process.env.WCL_USER_ID ?? ''
     },
     addonUploadToken: process.env.ADDON_UPLOAD_TOKEN ?? '',
     public: {

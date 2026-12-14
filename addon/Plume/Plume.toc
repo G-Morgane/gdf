@@ -1,0 +1,13 @@
+## Interface: 16001, 110200
+## Title: Plume
+## Notes: Pack d'icones peintes pour les sorts du chasseur et du paladin (barres, grimoire, auras) et suivi des faucons invoques.
+## Author: Ma guilde
+## Version: 0.1.0
+## SavedVariables: PlumeDB
+## OptionalDeps: OPie
+
+Data.lua
+Plume.lua
+Faucons.lua
+Ornements.lua
+OPie.lua

@@ -1,11 +1,11 @@
 /**
- * Genere le pack d'icones de l'addon ChasseurIcones : une icone peinte par sort de chasseur.
+ * Genere le pack d'icones de l'addon Plume : une icone peinte par sort de chasseur.
  * Silhouettes : game-icons.net (CC BY 3.0, deja en devDependency via @iconify-json/game-icons), posees sur un fond
  * peint par ecole (degrade, grain, vignette). Rendu par Chrome headless (aucune dependance en plus), puis ecrit en TGA
  * 32 bits 64x64, le format que le jeu lit dans un addon.
  *
  * Usage : bun scripts/hunter-icons.ts
- * Sorties : addon/ChasseurIcones/Icons/*.tga, addon/ChasseurIcones/Data.lua, addon/ChasseurIcones/apercu.html
+ * Sorties : addon/Plume/Icons/*.tga, addon/Plume/Data.lua, addon/Plume/apercu.html
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import gameIcons from '@iconify-json/game-icons/icons.json'
 
-const OUT = join(import.meta.dir, '..', 'addon', 'ChasseurIcones')
+const OUT = join(import.meta.dir, '..', 'addon', 'Plume')
 const SIZE = 64
 
 // Palettes par ecole : fond clair au centre, fond, bord sombre, silhouette (haut, bas), halo
@@ -42,27 +42,27 @@ const SPELLS: Spell[] = [
   { id: 75, file: 'tir-automatique', label: 'Tir automatique', glyph: 'pocket-bow', pal: 'tir' },
   { id: 3044, file: 'tir-des-arcanes', label: 'Tir des arcanes', glyph: 'energy-arrow', pal: 'arcane' },
   { id: 19434, file: 'visee', label: 'Visée', glyph: 'crosshair-arrow', pal: 'sang' },
-  { id: 34120, file: 'tir-assure', label: 'Tir assuré', glyph: 'heavy-arrow', pal: 'acier' },
+  { id: 34120, names: ['Tir assuré'], file: 'tir-assure', label: 'Tir assuré', glyph: 'heavy-arrow', pal: 'acier' },
   { id: 2643, file: 'fleches-multiples', label: 'Flèches multiples', glyph: 'imbricated-arrows', pal: 'tir' },
   { id: 1510, file: 'salve', label: 'Salve', glyph: 'arrow-cluster', pal: 'arcane' },
   { id: 5116, file: 'trait-de-choc', label: 'Trait de choc', glyph: 'broadhead-arrow', pal: 'givre' },
   { id: 19503, file: 'fleche-de-dispersion', label: 'Flèche de dispersion', glyph: 'interleaved-arrows', pal: 'acier' },
-  { id: 34490, file: 'tir-baillonnant', label: 'Tir bâillonnant', glyph: 'silenced', pal: 'arcane' },
+  { id: 34490, names: ['Tir bâillonnant'], file: 'tir-baillonnant', label: 'Tir bâillonnant', glyph: 'silenced', pal: 'arcane' },
   { id: 19801, file: 'tir-tranquillisant', label: 'Tir tranquillisant', glyph: 'chemical-arrow', pal: 'poison' },
   { id: 20736, file: 'tir-provocateur', label: 'Tir provocateur', glyph: 'angry-eyes', pal: 'sang' },
   { id: 3045, file: 'tir-rapide', label: 'Tir rapide', glyph: 'fast-arrow', pal: 'feu' },
   { id: 19506, file: 'aura-de-precision', label: 'Aura de précision', glyph: 'bullseye', pal: 'or' },
   { id: 1130, file: 'marque-du-chasseur', label: 'Marque du chasseur', glyph: 'targeted', pal: 'sang' },
   { id: 1543, file: 'fusee-eclairante', label: 'Fusée éclairante', glyph: 'cross-flare', pal: 'feu' },
-  { id: 34477, file: 'detournement', label: 'Détournement', glyph: 'branch-arrow', pal: 'arcane' },
+  { id: 34477, names: ['Détournement'], file: 'detournement', label: 'Détournement', glyph: 'branch-arrow', pal: 'arcane' },
   { id: 1293527, file: 'invocation-de-faucon', label: 'Invocation de faucon', glyph: 'eagle-emblem', pal: 'arcane' }, // sort propre a Forever, id du rang 4
   // Piqures
   { id: 1978, file: 'morsure-de-serpent', label: 'Morsure de serpent', glyph: 'sand-snake', pal: 'poison' },
   { id: 3043, file: 'piqure-de-scorpide', label: 'Piqûre de scorpide', glyph: 'scorpion-tail', pal: 'poison' },
   { id: 3034, file: 'morsure-de-vipere', label: 'Morsure de vipère', glyph: 'snake-tongue', pal: 'viper' },
-  { id: 19386, file: 'piqure-de-wyverne', label: 'Piqûre de wyverne', glyph: 'wyvern', pal: 'arcane' },
+  { id: 19386, names: ['Piqûre de wyverne'], file: 'piqure-de-wyverne', label: 'Piqûre de wyverne', glyph: 'wyvern', pal: 'arcane' },
   // Aspects
-  { id: 13165, file: 'aspect-du-faucon', label: 'Aspect du faucon', glyph: 'eagle-head', pal: 'feu' },
+  { id: 13165, names: ['Aspect du faucon'], file: 'aspect-du-faucon', label: 'Aspect du faucon', glyph: 'eagle-head', pal: 'feu' },
   { id: 13163, file: 'aspect-du-singe', label: 'Aspect du singe', glyph: 'monkey', pal: 'aspect' },
   { id: 5118, file: 'aspect-du-guepard', label: 'Aspect du guépard', glyph: 'saber-toothed-cat-head', pal: 'or' },
   { id: 13159, file: 'aspect-de-la-meute', label: 'Aspect de la meute', glyph: 'wolf-head', pal: 'acier' },
@@ -74,7 +74,7 @@ const SPELLS: Spell[] = [
   { id: 13809, file: 'piege-de-givre', label: 'Piège de givre', glyph: 'snowflake-2', pal: 'givre', badge: 'wolf-trap' },
   { id: 13795, file: 'piege-dimmolation', label: "Piège d'immolation", glyph: 'flame', pal: 'feu', badge: 'wolf-trap' },
   { id: 13813, file: 'piege-explosif', label: 'Piège explosif', glyph: 'bright-explosion', pal: 'feu', badge: 'wolf-trap' },
-  { id: 34600, file: 'piege-a-serpents', label: 'Piège à serpents', glyph: 'snake-jar', pal: 'poison', badge: 'wolf-trap' },
+  { id: 34600, names: ['Piège à serpents'], file: 'piege-a-serpents', label: 'Piège à serpents', glyph: 'snake-jar', pal: 'poison', badge: 'wolf-trap' },
   // Melee et survie
   { id: 2973, file: 'attaque-du-raptor', label: 'Attaque du raptor', glyph: 'claw-slashes', pal: 'sang' },
   { id: 1495, file: 'morsure-de-la-mangouste', label: 'Morsure de la mangouste', glyph: 'fangs', pal: 'bete' },
@@ -92,7 +92,7 @@ const SPELLS: Spell[] = [
   { id: 6991, file: 'nourrir-le-familier', label: 'Nourrir le familier', glyph: 'meat', pal: 'bete' },
   { id: 19574, file: 'courroux-bestial', label: 'Courroux bestial', glyph: 'beast-eye', pal: 'sang' },
   { id: 19577, file: 'intimidation', label: 'Intimidation', glyph: 'direwolf', pal: 'bete' },
-  { id: 34026, file: 'ordre-de-tuer', label: 'Ordre de tuer', glyph: 'bestial-fangs', pal: 'sang' },
+  { id: 34026, names: ['Ordre de tuer'], file: 'ordre-de-tuer', label: 'Ordre de tuer', glyph: 'bestial-fangs', pal: 'sang' },
   { id: 1515, file: 'apprivoiser-une-bete', label: 'Apprivoiser une bête', glyph: 'boar', pal: 'bete' },
   { id: 1462, file: 'connaissance-des-betes', label: 'Connaissance des bêtes', glyph: 'owl', pal: 'piste' },
   { id: 1002, file: 'oeil-de-la-bete', label: 'Œil de la bête', glyph: 'raven', pal: 'arcane' },
@@ -120,7 +120,68 @@ const SPELLS: Spell[] = [
   { id: 19880, file: 'pistage-elementaires', label: 'Pistage des élémentaires', glyph: 'ice-golem', pal: 'piste', badge: 'footprint' },
   { id: 19878, file: 'pistage-demons', label: 'Pistage des démons', glyph: 'horned-skull', pal: 'piste', badge: 'footprint' },
   { id: 19882, file: 'pistage-geants', label: 'Pistage des géants', glyph: 'giant', pal: 'piste', badge: 'footprint' },
-  { id: 19879, file: 'pistage-draconiens', label: 'Pistage des draconiens', glyph: 'dragon-head', pal: 'piste', badge: 'footprint' }
+  { id: 19879, file: 'pistage-draconiens', label: 'Pistage des draconiens', glyph: 'dragon-head', pal: 'piste', badge: 'footprint' },
+  // Paladin : sceaux et jugements
+  { id: 20271, file: 'jugement', label: 'Jugement', glyph: 'gavel', pal: 'or' },
+  { id: 1310994, file: 'jugement-rapide', label: 'Jugement rapide', glyph: 'lightning-arc', pal: 'or' }, // talent propre a Forever
+  { id: 21084, file: 'sceau-de-piete', label: 'Sceau de piété', glyph: 'broadsword', pal: 'or' },
+  { id: 21082, file: 'sceau-du-croise', label: 'Sceau du Croisé', glyph: 'wingfoot', pal: 'or' },
+  { id: 20164, file: 'sceau-de-justice', label: 'Sceau de justice', glyph: 'scales', pal: 'or' },
+  { id: 20165, file: 'sceau-de-lumiere', label: 'Sceau de lumière', glyph: 'sun', pal: 'or' },
+  { id: 20166, file: 'sceau-de-sagesse', label: 'Sceau de sagesse', glyph: 'spell-book', pal: 'or' },
+  { id: 20375, file: 'sceau-d-autorite', label: "Sceau d'autorité", glyph: 'crown', pal: 'or' },
+  { id: 20423, file: 'sceau-de-fureur', label: 'Sceau de fureur', glyph: 'checked-shield', pal: 'or' }, // sceau propre a Forever
+  // Paladin : benedictions (les superieures ont trois rayons sous le dessin)
+  { id: 19740, file: 'benediction-de-puissance', label: 'Bénédiction de puissance', glyph: 'fist', pal: 'or' },
+  { id: 25782, file: 'benediction-de-puissance-superieure', label: 'Bénédiction de puissance supérieure', glyph: 'fist', pal: 'or' },
+  { id: 20217, file: 'benediction-des-rois', label: 'Bénédiction des rois', glyph: 'fleur-de-lys', pal: 'or' },
+  { id: 25898, file: 'benediction-des-rois-superieure', label: 'Bénédiction des rois supérieure', glyph: 'fleur-de-lys', pal: 'or' },
+  { id: 19742, file: 'benediction-de-sagesse', label: 'Bénédiction de sagesse', glyph: 'holy-grail', pal: 'or' },
+  { id: 25894, file: 'benediction-de-sagesse-superieure', label: 'Bénédiction de sagesse supérieure', glyph: 'holy-grail', pal: 'or' },
+  { id: 1022, file: 'benediction-de-protection', label: 'Bénédiction de protection', glyph: 'visored-helm', pal: 'or' },
+  { id: 1044, file: 'benediction-de-liberte', label: 'Bénédiction de liberté', glyph: 'breaking-chain', pal: 'or' },
+  // Paladin : auras
+  { id: 465, file: 'aura-de-devotion', label: 'Aura de dévotion', glyph: 'breastplate', pal: 'or' },
+  { id: 7294, file: 'aura-de-vindicte', label: 'Aura de vindicte', glyph: 'thorny-vine', pal: 'or' },
+  { id: 19746, file: 'aura-de-concentration', label: 'Aura de concentration', glyph: 'crystal-eye', pal: 'or' },
+  { id: 20218, file: 'aura-de-saintete', label: 'Aura de sainteté', glyph: 'sun-radiations', pal: 'or' },
+  { id: 19876, file: 'aura-de-resistance-a-l-ombre', label: "Aura de résistance à l'Ombre", glyph: 'moon', pal: 'or' },
+  { id: 19891, file: 'aura-de-resistance-au-feu', label: 'Aura de résistance au Feu', glyph: 'fire-shield', pal: 'or' },
+  { id: 19888, file: 'aura-de-resistance-au-givre', label: 'Aura de résistance au Givre', glyph: 'ice-shield', pal: 'or' },
+  // Paladin : soins et protection (le client ecrit parfois les noms sans accent initial : on donne les deux)
+  { id: 635, file: 'lumiere-sacree', label: 'Lumière sacrée', glyph: 'holy-symbol', pal: 'or' },
+  { id: 19750, names: ['Éclair lumineux', 'Eclair lumineux'], file: 'eclair-lumineux', label: 'Éclair lumineux', glyph: 'sparkles', pal: 'or' },
+  { id: 20473, file: 'horion-sacre', label: 'Horion sacré', glyph: 'sparkles', pal: 'or' },
+  { id: 1310911, file: 'vigile-de-lumiere', label: 'Vigile de Lumière', glyph: 'lantern', pal: 'or' }, // talent propre a Forever
+  { id: 1328548, file: 'serment-de-lumiere', label: 'Serment de lumière', glyph: 'linked-rings', pal: 'or' }, // talent propre a Forever
+  { id: 20216, file: 'faveur-divine', label: 'Faveur divine', glyph: 'feather', pal: 'or' },
+  { id: 633, file: 'imposition-des-mains', label: 'Imposition des mains', glyph: 'healing', pal: 'or' },
+  { id: 498, file: 'protection-divine', label: 'Protection divine', glyph: 'cape', pal: 'or' },
+  { id: 642, file: 'bouclier-divin', label: 'Bouclier divin', glyph: 'bubble-field', pal: 'or' },
+  { id: 1311015, file: 'rempart-de-templier', label: 'Rempart de templier', glyph: 'castle', pal: 'or' }, // talent propre a Forever
+  { id: 19752, file: 'intervention-divine', label: 'Intervention divine', glyph: 'angel-wings', pal: 'or' },
+  { id: 1152, file: 'purification', label: 'Purification', glyph: 'water-drop', pal: 'or' },
+  { id: 4987, names: ['Épuration', 'Epuration'], file: 'epuration', label: 'Épuration', glyph: 'divided-spiral', pal: 'or' },
+  { id: 7328, file: 'redemption', label: 'Rédemption', glyph: 'angel-outfit', pal: 'or' },
+  { id: 1310897, file: 'voix-de-la-verite', label: 'Voix de la vérité', glyph: 'ringing-bell', pal: 'or' }, // sort propre a Forever
+  // Paladin : combat
+  { id: 10333, file: 'frappe-sacree', label: 'Frappe sacrée', glyph: 'sword-brandish', pal: 'or' }, // sort propre a Forever
+  { id: 1311087, file: 'sentence-sacree', label: 'Sentence sacrée', glyph: 'winged-sword', pal: 'or' }, // talent propre a Forever
+  { id: 1310735, file: 'courroux-descelle', label: 'Courroux descellé', glyph: 'wax-seal', pal: 'or' }, // talent propre a Forever
+  { id: 20925, file: 'bouclier-sacre', label: 'Bouclier sacré', glyph: 'round-shield', pal: 'or' },
+  { id: 1328544, file: 'serment-du-bouclier', label: 'Serment du bouclier', glyph: 'cracked-shield', pal: 'or' }, // talent propre a Forever (passif)
+  { id: 26573, file: 'consecration', label: 'Consécration', glyph: 'sundial', pal: 'or' },
+  { id: 879, file: 'exorcisme', label: 'Exorcisme', glyph: 'skull-crack', pal: 'or' },
+  { id: 2812, file: 'colere-divine', label: 'Colère divine', glyph: 'sun-radiations', pal: 'or' },
+  { id: 853, file: 'marteau-de-la-justice', label: 'Marteau de la justice', glyph: 'gavel', pal: 'or' },
+  { id: 24275, file: 'marteau-de-courroux', label: 'Marteau de courroux', glyph: 'thor-hammer', pal: 'or' },
+  { id: 20066, file: 'repentir', label: 'Repentir', glyph: 'prayer', pal: 'or' },
+  { id: 25780, file: 'fureur-vertueuse', label: 'Fureur vertueuse', glyph: 'fire-punch', pal: 'or' },
+  // Paladin : utilitaires et montures (les montures aussi par leur nom, posees depuis le journal des montures)
+  { id: 2878, file: 'renvoi-des-morts-vivants', label: 'Renvoi des morts-vivants', glyph: 'divert', pal: 'or' },
+  { id: 5502, file: 'detection-des-morts-vivants', label: 'Détection des morts-vivants', glyph: 'crosshair', pal: 'or' },
+  { id: 13819, names: ["Invocation d'un cheval de guerre", 'Invocation d’un cheval de guerre', 'Cheval de guerre'], file: 'cheval-de-guerre', label: 'Invocation d\'un cheval de guerre', glyph: 'horse-head', pal: 'or' },
+  { id: 23214, names: ['Invocation de destrier', 'Destrier'], file: 'destrier', label: 'Invocation de destrier', glyph: 'horse-head', pal: 'or' }
 ]
 
 const icons = (gameIcons as { icons: Record<string, { body: string }> }).icons

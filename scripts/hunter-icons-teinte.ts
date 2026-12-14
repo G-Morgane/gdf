@@ -12,7 +12,7 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
-const OUT = join(import.meta.dir, '..', 'addon', 'ChasseurIcones')
+const OUT = join(import.meta.dir, '..', 'addon', 'Plume')
 const FAMILIER = ['familier-attaque', 'familier-suivre', 'familier-reste', 'familier-defensif', 'familier-passif',
   'familier-aide', 'familier-agressif', 'grondement', 'morsure', 'griffe', 'celerite']
 

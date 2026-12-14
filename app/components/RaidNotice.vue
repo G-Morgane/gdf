@@ -67,13 +67,35 @@ function fromNow(d: string | Date) {
         </template>
       </div>
     </component>
+    <!-- Acces aux logs, en haut de la plaque entre les clous : lien frere (pas imbrique dans le lien du raid) -->
+    <NuxtLink to="/logs" class="notice-logs">Logs des raids</NuxtLink>
   </div>
 </template>
 
 <style scoped>
 .notice-wrap {
+  position: relative;
   container-type: inline-size;
 }
+.notice-logs {
+  position: absolute;
+  top: 4.5cqw;
+  left: 50%;
+  transform: translateX(-50%) rotate(-1deg);
+  padding: 0.6cqw 2.4cqw;
+  border-radius: 1.2cqw;
+  font-family: 'Almendra', 'Alegreya', Georgia, serif;
+  font-size: 5.4cqw;
+  font-weight: 700;
+  font-variant: small-caps;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  color: #f1dcb4;
+  background: rgb(28 10 2 / 0.55);
+  box-shadow: inset 0 0 0 0.25cqw rgb(241 220 180 / 0.25);
+  transition: background 0.15s, color 0.15s;
+}
+.notice-logs:hover { background: rgb(28 10 2 / 0.8); color: #fff3d6; }
 .notice {
   position: relative;
   display: block;

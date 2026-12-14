@@ -3,7 +3,7 @@ import { desc, eq, sql } from 'drizzle-orm'
 export default defineEventHandler(async (event) => {
   await requireUser(event)
   const db = useDb()
-  const reports = await db.select().from(schema.logReports).orderBy(desc(schema.logReports.startAt)).limit(50)
+  const reports = await db.select().from(schema.logReports).where(isCountedReport()).orderBy(desc(schema.logReports.startAt)).limit(50)
   const stats = await db.select({
     reportCode: schema.playerPerformances.reportCode,
     avgParse: sql<number>`avg(${schema.playerPerformances.parsePercent})`,

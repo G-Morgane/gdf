@@ -26,6 +26,7 @@ export default defineEventHandler(async (event) => {
   const db = useDb()
   const rows = await db.select({ p: schema.playerPerformances, startAt: schema.logReports.startAt })
     .from(schema.playerPerformances).innerJoin(schema.logReports, eq(schema.logReports.code, schema.playerPerformances.reportCode))
+    .where(isCountedReport())
     .orderBy(asc(schema.logReports.startAt))
   const perfs = rows.map(r => r.p)
   if (!perfs.length) return { trophies: [] as Trophy[], reports: 0 }

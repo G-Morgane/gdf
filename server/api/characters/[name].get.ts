@@ -56,10 +56,10 @@ export default defineEventHandler(async (event) => {
       avgParse: sql<number>`avg(${schema.playerPerformances.parsePercent})`, bestParse: sql<number>`max(${schema.playerPerformances.parsePercent})`,
       deaths: sql<number>`sum(${schema.playerPerformances.deaths})`, activePercent: sql<number>`avg(${schema.playerPerformances.activePercent})`
     }).from(schema.playerPerformances).innerJoin(schema.logReports, eq(schema.logReports.code, schema.playerPerformances.reportCode))
-      .where(eq(schema.playerPerformances.characterName, character.name))
+      .where(and(eq(schema.playerPerformances.characterName, character.name), isCountedReport()))
       .groupBy(schema.playerPerformances.reportCode, schema.logReports.title, schema.logReports.startAt, schema.playerPerformances.metric)
       .orderBy(desc(schema.logReports.startAt)),
-    db.select().from(schema.performanceAdvice).where(eq(schema.performanceAdvice.characterName, character.name)).orderBy(desc(schema.performanceAdvice.createdAt)),
+    db.select().from(schema.performanceAdvice).where(and(eq(schema.performanceAdvice.characterName, character.name), inArray(schema.performanceAdvice.reportCode, db.select({ code: schema.logReports.code }).from(schema.logReports).where(isCountedReport())))).orderBy(desc(schema.performanceAdvice.createdAt)),
     db.select({ id: schema.bisEntries.id, rank: schema.bisEntries.rank, note: schema.bisEntries.note, obtainedAt: schema.bisEntries.obtainedAt, item: schema.items })
       .from(schema.bisEntries).innerJoin(schema.items, eq(schema.items.id, schema.bisEntries.itemId))
       .where(eq(schema.bisEntries.characterId, character.id)).orderBy(schema.bisEntries.rank, schema.bisEntries.id),
@@ -111,7 +111,7 @@ export default defineEventHandler(async (event) => {
   // Historique de parse par boss, du plus ancien au plus recent
   const bossRows = await db.select({ encounterName: schema.playerPerformances.encounterName, parsePercent: schema.playerPerformances.parsePercent, startAt: schema.logReports.startAt, reportCode: schema.playerPerformances.reportCode })
     .from(schema.playerPerformances).innerJoin(schema.logReports, eq(schema.logReports.code, schema.playerPerformances.reportCode))
-    .where(and(eq(schema.playerPerformances.characterName, character.name), sql`${schema.playerPerformances.parsePercent} is not null`))
+    .where(and(eq(schema.playerPerformances.characterName, character.name), sql`${schema.playerPerformances.parsePercent} is not null`, isCountedReport()))
     .orderBy(schema.logReports.startAt)
   const bossHistory: Record<string, Array<{ startAt: Date | null, parse: number, reportCode: string }>> = {}
   for (const r of bossRows) (bossHistory[r.encounterName ?? '?'] ??= []).push({ startAt: r.startAt, parse: Math.round(r.parsePercent!), reportCode: r.reportCode })

@@ -50,7 +50,7 @@ export const REPORT_FIGHTS_QUERY = /* GraphQL */ `
     reportData {
       report(code: $code) {
         code title startTime endTime zone { name }
-        fights(killType: Encounters) { id name kill difficulty startTime endTime friendlyPlayers }
+        fights(killType: Encounters) { id name kill difficulty startTime endTime friendlyPlayers bossPercentage averageItemLevel }
         masterData { actors(type: "Player") { id name type subType } abilities { gameID name } }
       }
     }

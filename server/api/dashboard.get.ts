@@ -12,7 +12,7 @@ export default defineEventHandler(async (event) => {
   const nextRaids = await db.select({ id: schema.raidEvents.id, title: schema.raidEvents.title, startAt: schema.raidEvents.startAt, leaderName: schema.raidEvents.leaderName, signups: sql<number>`count(${schema.raidSignups.id}) filter (where ${schema.raidSignups.status} = 'primary')` })
     .from(schema.raidEvents).leftJoin(schema.raidSignups, eq(schema.raidSignups.eventId, schema.raidEvents.id))
     .where(gte(schema.raidEvents.startAt, new Date())).groupBy(schema.raidEvents.id).orderBy(schema.raidEvents.startAt).limit(3)
-  const lastReport = await db.query.logReports.findFirst({ orderBy: desc(schema.logReports.startAt) })
+  const lastReport = await db.query.logReports.findFirst({ where: isCountedReport(), orderBy: desc(schema.logReports.startAt) })
   let lastReportStats = null
   let topPlayers: Array<{ characterName: string, className: string | null, avgParse: number }> = []
   let advice: Array<{ characterName: string, severity: string, message: string }> = []

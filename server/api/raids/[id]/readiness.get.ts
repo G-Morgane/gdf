@@ -1,4 +1,4 @@
-import { desc, eq, inArray } from 'drizzle-orm'
+import { and, desc, eq, inArray } from 'drizzle-orm'
 
 /**
  * Pret pour le raid : pour chaque inscrit relie a un perso, ce que montrent le dernier scan de l'addon
@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
       .from(schema.characters).where(inArray(schema.characters.name, names)),
     db.select({ characterName: schema.playerPerformances.characterName, reportCode: schema.playerPerformances.reportCode, title: schema.logReports.title, details: schema.playerPerformances.details })
       .from(schema.playerPerformances).innerJoin(schema.logReports, eq(schema.logReports.code, schema.playerPerformances.reportCode))
-      .where(inArray(schema.playerPerformances.characterName, names)).orderBy(desc(schema.logReports.startAt))
+      .where(and(inArray(schema.playerPerformances.characterName, names), isCountedReport())).orderBy(desc(schema.logReports.startAt))
   ])
 
   const out: Record<string, {

@@ -201,6 +201,14 @@ export const RULES: Rule[] = [
     apply: (s) => {
       const top = s.deathsByAbility[0]
       if (!top || top.count < 2) return null
+      // « Melee » chez WCL : les coups blancs du boss ou des adds, pas une mecanique a part
+      if (top.ability === 'Melee') {
+        return {
+          impact: cap(20 + 10 * top.count, 50),
+          message: `Mort ${top.count} fois sous les coups au corps à corps.`,
+          tip: 'Hors tank, rester hors de portée du boss et des adds ; en tank, garder un défensif pour les pics et prévenir les soigneurs.'
+        }
+      }
       return {
         impact: cap(20 + 10 * top.count, 50),
         message: `Mort ${top.count} fois sur ${top.ability}.`,

@@ -9,14 +9,15 @@ import { checkConsumables, hasElixirCoverage, POTION_CASTS, PROTECTION_CASTS } f
 import { ALL_COOLDOWN_NAMES, AVOIDABLE_ABILITIES, cooldownUsage, median, type PerfDetails } from './gameplay'
 import { generateAdvice, windowsFrom } from './advice'
 
-interface WclFight { id: number, name: string, kill: boolean | null, startTime: number, endTime: number, friendlyPlayers: number[] | null }
+/** bossPercentage : vie restante du boss a la fin du pull (0 a 100), pour suivre la progression des wipes */
+interface WclFight { id: number, name: string, kill: boolean | null, startTime: number, endTime: number, friendlyPlayers: number[] | null, bossPercentage?: number | null, averageItemLevel?: number | null }
 interface WclReport {
   code: string, title: string, startTime: number, endTime: number, zone: { name: string } | null
   fights: WclFight[]
   masterData: { actors: Array<{ id: number, name: string, subType: string }>, abilities: Array<{ gameID: number, name: string }> }
 }
 interface RankingCharacter { id: number, name: string, class: string, spec: string, amount: number, rankPercent: number, bracketPercent: number }
-interface TableEntry { id: number, name: string, type?: string, total?: number, activeTime?: number, overheal?: number, timestamp?: number, killingBlow?: { name: string }, abilities?: Array<{ name: string, total: number }> }
+interface TableEntry { id: number, name: string, type?: string, total?: number, activeTime?: number, overheal?: number, timestamp?: number, killingBlow?: { name: string }, events?: Array<{ type: string, ability?: { name: string } }>, abilities?: Array<{ name: string, total: number }> }
 interface CombatantEvent { sourceID: number, auras?: Array<{ ability: number, name?: string }>, gear?: Array<{ id: number, temporaryEnchant?: number }> }
 interface CastEvent { sourceID: number, abilityGameID: number }
 
@@ -100,7 +101,8 @@ export async function syncWclReport(code: string) {
       const auraNames = (combatant?.auras ?? []).map(a => a.name ?? abilityName.get(a.ability) ?? '')
       const weapon = combatant?.gear ? Boolean(combatant.gear[MAIN_HAND_SLOT]?.temporaryEnchant) : null
       const consumables = checkConsumables(auraNames, castNames, weapon)
-      const myDeaths = deaths.filter(d => d.id === pid)
+      // Esprit de redemption (pretre) : WCL compte une seconde mort, sans aucun evenement, quand l'esprit s'eteint
+      const myDeaths = deaths.filter(d => d.id === pid).filter((d, i) => i === 0 || (d.events?.length ?? 0) > 0)
       const avoid = avoidEntries.get(pid)
 
       const details: PerfDetails = {
@@ -112,7 +114,7 @@ export async function syncWclReport(code: string) {
         cooldowns: cooldownUsage(className, castNames, durationSec),
         deathEvents: myDeaths.map(d => {
           const atSec = Math.max(0, ((d.timestamp ?? f.endTime) - f.startTime) / 1000)
-          return { atSec: Math.round(atSec), pct: atSec / durationSec, ability: d.killingBlow?.name ?? 'Inconnu' }
+          return { atSec: Math.round(atSec), pct: atSec / durationSec, ability: d.killingBlow?.name ?? d.events?.findLast(e => e.type === 'damage' && e.ability)?.ability?.name ?? 'Inconnu' }
         }),
         avoidable: avoidFilter ? { amount: avoid?.total ?? 0, raidMedian: avoidMedian, topAbility: avoid?.abilities?.sort((a, b) => b.total - a.total)[0]?.name ?? avoidList?.[0] } : undefined,
         // la table Healing de WCL n'a pas toujours de champ overheal (absent sur Forever) : inconnu plutot que 0 %
@@ -144,8 +146,9 @@ export async function syncWcl(limit = 10) {
   const db = useDb()
   const res = await wclQuery<any>(GUILD_REPORTS_QUERY, { guildId: Number(wcl.guildId), limit })
   const done: string[] = []
-  for (const r of res.reportData.reports.data as Array<{ code: string, endTime: number }>) {
+  for (const r of res.reportData.reports.data as Array<{ code: string, startTime: number, endTime: number }>) {
     const known = await db.query.logReports.findFirst({ where: eq(schema.logReports.code, r.code) })
+    if (r.startTime < LOGS_SINCE.getTime()) continue
     if (known?.endAt && known.endAt.getTime() >= r.endTime) continue
     await syncWclReport(r.code)
     done.push(r.code)

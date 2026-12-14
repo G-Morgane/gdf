@@ -71,6 +71,56 @@ export const recipes = pgTable('recipes', {
   index('recipes_name').on(t.recipeName)
 ])
 
+/** Composant d'une recette : objet du jeu et quantite. */
+export interface Reagent { itemId: number, name: string, nameEn?: string, count: number }
+
+/**
+ * Toutes les recettes des metiers, connues ou non de la guilde (sort de metier), importees de Wowhead :
+ * - catalogue Classic par metier (sync:profession-recipes) : metier, objet fabrique, niveau requis, formateur ;
+ * - infobulle Forever pour une recette remontee par l'addon (sync:recipe-spells), y compris celles propres a Forever.
+ * Nom francais et anglais pour la recherche, composants, et effet (enchantements, qui ne fabriquent pas d'objet).
+ */
+export const recipeSpells = pgTable('recipe_spells', {
+  spellId: integer('spell_id').primaryKey(),
+  nameFr: text('name_fr'),
+  nameEn: text('name_en'),
+  icon: text('icon'),
+  reagents: jsonb('reagents').$type<Reagent[]>().notNull().default([]),
+  effect: text('effect'), // texte de l'effet en francais (enchantements)
+  professionName: text('profession_name'), // nom francais du metier (catalogue)
+  itemId: integer('item_id'), // objet fabrique
+  quality: integer('quality'), // qualite de l'objet fabrique
+  learnedAt: integer('learned_at'), // niveau de metier requis
+  skillColors: jsonb('skill_colors').$type<number[]>(), // niveaux orange, jaune, vert, gris
+  trainer: boolean('trainer'), // apprise chez un maitre de metier
+  sources: jsonb('sources').$type<number[]>(), // provenance selon Wowhead (RECIPE_SOURCES) ; vide ou null : inconnue
+  forever: boolean('forever'), // verifiee sur l'infobulle Forever : true (noms et composants de Forever), false (Forever ne l'a pas), null (pas encore)
+  found: boolean('found').notNull().default(true),
+  fetchedAt: timestamp('fetched_at').notNull().defaultNow()
+}, t => [index('recipe_spells_name_en').on(t.nameEn), index('recipe_spells_profession').on(t.professionName)])
+
+/**
+ * Commandes d'artisanat : un membre demande un objet, un artisan s'en charge puis le marque livre.
+ * status : open (personne ne s'en charge) | accepted | done | cancelled.
+ */
+export const craftRequests = pgTable('craft_requests', {
+  id: serial('id').primaryKey(),
+  professionName: text('profession_name'), // metier de la recette (null : objet saisi a la main, metier inconnu)
+  recipeName: text('recipe_name').notNull(),
+  wowItemId: integer('wow_item_id'),
+  quantity: integer('quantity').notNull().default(1),
+  note: text('note'),
+  forCharacter: text('for_character'), // perso qui recevra l'objet (texte libre, souvent le main du demandeur)
+  requesterId: text('requester_id').notNull(),
+  requesterName: text('requester_name').notNull(),
+  status: text('status').notNull().default('open'),
+  crafterId: text('crafter_id'), // compte Discord de l'artisan qui s'en charge
+  crafterName: text('crafter_name'),
+  discordMessageId: text('discord_message_id'), // message du salon des commandes (webhook), modifie quand la commande avance
+  createdAt: timestamp('created_at').notNull().defaultNow(),
+  updatedAt: timestamp('updated_at').notNull().defaultNow()
+}, t => [index('craft_requests_status').on(t.status, t.createdAt)])
+
 /** Evenements Raid-Helper synchronises. */
 export const raidEvents = pgTable('raid_events', {
   id: text('id').primaryKey(), // Raid-Helper event id

@@ -9,6 +9,8 @@
  *
  * --zoom=fichier:0.85 : reduit le dessin de cette case et le cale en bas (la barre d'action rogne ~8 % de chaque bord :
  *   utile quand une tete touche le haut). Le vide est rempli par la case elle-meme, agrandie et floutee. Repetable.
+ * --recadre=fichier:x,y,cote : zone carree choisie a la main (pixels de la planche), pour un gros plan.
+ * --grille : cases a parts egales, quand le fond entre les cases est sombre.
  * --detoure : pour un dessin de forme libre (medaillon...) sur fond blanc. Le blanc relie au bord devient transparent,
  * rien n'est rogne et le dessin est centre dans un carre. Les noms peuvent alors etre hors de la liste des sorts.
  */
@@ -25,6 +27,10 @@ const args = process.argv.slice(2)
 const SIZE = Number(args.find(a => a.startsWith("--taille="))?.slice(9) ?? 128)
 if (![64, 128, 256, 512].includes(SIZE)) throw new Error("--taille : 64, 128, 256 ou 512")
 const DETOURE = args.includes('--detoure')
+// --grille : cases reparties a parts egales (fond sombre ou charge, que le reperage par luminosite ne voit pas)
+const GRILLE = args.includes('--grille')
+// --recadre=fichier:x,y,cote : zone carree choisie a la main dans la planche (en pixels), pour zoomer sur un detail
+const RECADRE: Record<string, number[]> = Object.fromEntries(args.filter(a => a.startsWith('--recadre=')).map(a => { const [f, v] = a.slice(10).split(':'); return [f!, v!.split(',').map(Number)] }))
 const ZOOM: Record<string, number> = Object.fromEntries(args.filter(a => a.startsWith('--zoom=')).map(a => { const [f, z] = a.slice(7).split(':'); return [f!, Number(z)] }))
 const [src, grid, list] = args.filter(a => !a.startsWith('--'))
 if (!src || !grid || !list) { console.error('Usage : bun scripts/hunter-icons-slice.ts <planche> <cols>x<lignes> <f1,f2,...> [--detoure]'); process.exit(1) }
@@ -42,7 +48,7 @@ const work = join(tmpdir(), `chasseur-decoupe-${process.pid}`)
 mkdirSync(work, { recursive: true })
 const page = join(work, 'decoupe.html')
 writeFileSync(page, `<html><body><pre id="o">attente</pre><script>
-const COLS = ${cols}, ROWS = ${rows}, SIZE = ${SIZE}, INSET = ${INSET}, DETOURE = ${DETOURE}, ZOOMS = ${JSON.stringify(files.map(f => ZOOM[f] ?? 1))};
+const COLS = ${cols}, ROWS = ${rows}, SIZE = ${SIZE}, INSET = ${INSET}, DETOURE = ${DETOURE}, GRILLE = ${GRILLE}, ZOOMS = ${JSON.stringify(files.map(f => ZOOM[f] ?? 1))}, RECADRES = ${JSON.stringify(files.map(f => RECADRE[f] ?? null))};
 // Rend transparent le fond clair (ou deja transparent) relie au bord de l'image (remplissage par diffusion), avec un liseré adouci
 function detoure(x, W, H) {
   const im = x.getImageData(0, 0, W, H), d = im.data;
@@ -99,7 +105,8 @@ img.onload = () => {
       for (let i = 0; i < W; i++) colP[i] = cOn[i] ? 0 : 255;
       for (let y = 0; y < H; y++) rowP[y] = rOn[y] ? 0 : 255;
     }
-    let cr = runs(colP, COLS), rr = runs(rowP, ROWS);
+    const even = (n, len) => Array.from({ length: n }, (_, i) => [Math.round(i * len / n), Math.round((i + 1) * len / n) - 1]);
+    let cr = GRILLE ? even(COLS, W) : runs(colP, COLS), rr = GRILLE ? even(ROWS, H) : runs(rowP, ROWS);
     if (DETOURE) {
       // Les ornements fins debordent des plages sombres : chaque case va jusqu'au milieu des espaces voisins,
       // puis se resserre sur ses pixels opaques
@@ -114,9 +121,11 @@ img.onload = () => {
         for (let y = Y0; y <= Y1; y++) for (let i = X0; i <= X1; i++) if (!seen[y * W + i]) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y }
         s = Math.max(x1 - x0, y1 - y0) * 1.02; sx = (x0 + x1) / 2 - s / 2; sy = (y0 + y1) / 2 - s / 2;
       } else {
-        const side = Math.min(X1 - X0, Y1 - Y0), pad = side * INSET;
+        const side = Math.min(X1 - X0, Y1 - Y0), pad = side * (GRILLE ? INSET + .015 : INSET); // en grille, la case comprend aussi l'espace entre deux cadres
         s = side - 2 * pad; sx = (X0 + X1) / 2 - s / 2; sy = (Y0 + Y1) / 2 - s / 2;
       }
+      const rc = RECADRES[n];
+      if (rc) { sx = rc[0]; sy = rc[1]; s = rc[2] }
       // Reduction en deux temps, plus douce qu'un seul saut
       const m = document.createElement('canvas'); m.width = m.height = SIZE * 2;
       const mx = m.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(c, sx, sy, s, s, 0, 0, SIZE * 2, SIZE * 2);

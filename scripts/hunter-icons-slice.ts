@@ -9,6 +9,8 @@
  *
  * --zoom=fichier:0.85 : reduit le dessin de cette case et le cale en bas (la barre d'action rogne ~8 % de chaque bord :
  *   utile quand une tete touche le haut). Le vide est rempli par la case elle-meme, agrandie et floutee. Repetable.
+ * --recadre=fichier:x,y,cote : zone carree choisie a la main (pixels de la planche), pour un gros plan.
+ * --grille : cases a parts egales, quand le fond entre les cases est sombre.
  * --detoure : pour un dessin de forme libre (medaillon...) sur fond blanc. Le blanc relie au bord devient transparent,
  * rien n'est rogne et le dessin est centre dans un carre. Les noms peuvent alors etre hors de la liste des sorts.
  * --cadre : icone peinte une par une avec son cadre dore, gardee entiere. Seul le fond sombre hors du cadre (relie au
@@ -41,6 +43,10 @@ const ACCORD = (args.find(a => a.startsWith('--accord='))?.slice(9) ?? '0:1:1').
 const GLOBAL = (args.find(a => a.startsWith('--global='))?.slice(9) ?? '1:1').split(':').map(Number)
 if (GLOBAL.length !== 2 || GLOBAL.some(Number.isNaN)) throw new Error('--global=saturation:luminosite, ex. 2:0.85')
 if (ACCORD.length !== 3 || ACCORD.some(Number.isNaN)) throw new Error('--accord=teinte:saturation:luminosite, ex. -7:1.4:1.07')
+// --grille : cases reparties a parts egales (fond sombre ou charge, que le reperage par luminosite ne voit pas)
+const GRILLE = args.includes('--grille')
+// --recadre=fichier:x,y,cote : zone carree choisie a la main dans la planche (en pixels), pour zoomer sur un detail
+const RECADRE: Record<string, number[]> = Object.fromEntries(args.filter(a => a.startsWith('--recadre=')).map(a => { const [f, v] = a.slice(10).split(':'); return [f!, v!.split(',').map(Number)] }))
 const ZOOM: Record<string, number> = Object.fromEntries(args.filter(a => a.startsWith('--zoom=')).map(a => { const [f, z] = a.slice(7).split(':'); return [f!, Number(z)] }))
 const [src, grid, list] = args.filter(a => !a.startsWith('--'))
 if (!src || !grid || !list) { console.error('Usage : bun scripts/hunter-icons-slice.ts <planche> <cols>x<lignes> <f1,f2,...> [--detoure]'); process.exit(1) }
@@ -58,7 +64,7 @@ const work = join(tmpdir(), `chasseur-decoupe-${process.pid}`)
 mkdirSync(work, { recursive: true })
 const page = join(work, 'decoupe.html')
 writeFileSync(page, `<html><body><pre id="o">attente</pre><script>
-const COLS = ${cols}, ROWS = ${rows}, SIZE = ${SIZE}, INSET = ${INSET}, DETOURE = ${DETOURE}, CADRE = ${CADRE}, SOMBRE = ${SOMBRE}, REGULIER = ${REGULIER}, GLOBAL = ${JSON.stringify(GLOBAL)}, ACCORD = ${JSON.stringify(ACCORD)}, ZOOMS = ${JSON.stringify(files.map(f => ZOOM[f] ?? 1))};
+const COLS = ${cols}, ROWS = ${rows}, SIZE = ${SIZE}, INSET = ${INSET}, DETOURE = ${DETOURE}, CADRE = ${CADRE}, SOMBRE = ${SOMBRE}, REGULIER = ${REGULIER}, GLOBAL = ${JSON.stringify(GLOBAL)}, ACCORD = ${JSON.stringify(ACCORD)}, ZOOMS = ${JSON.stringify(files.map(f => ZOOM[f] ?? 1))}, GRILLE = ${GRILLE}, RECADRES = ${JSON.stringify(files.map(f => RECADRE[f] ?? null))};
 // Rend transparent le fond clair (ou deja transparent) relie au bord de l'image (remplissage par diffusion), avec un liseré adouci
 function detoure(x, W, H) {
   const im = x.getImageData(0, 0, W, H), d = im.data;
@@ -136,7 +142,7 @@ img.onload = () => {
     const even = (n, k) => Array.from({ length: k }, (_, i) => [Math.round(i * n / k), Math.round((i + 1) * n / k) - 1]);
     // Regulier : chaque case a la taille d'une part egale, centree sur la case detectee si la detection aboutit
     const recenter = (r, n, k) => { let d; try { d = runs(r, k) } catch (e) { return even(n, k) } const side = n / k; return d.map(([a, b]) => { const c = (a + b) / 2; return [Math.round(Math.max(0, c - side / 2)), Math.round(Math.min(n, c + side / 2)) - 1] }) };
-    let cr = REGULIER ? recenter(colP, W, COLS) : runs(colP, COLS), rr = REGULIER ? recenter(rowP, H, ROWS) : runs(rowP, ROWS);
+    let cr = GRILLE ? even(W, COLS) : REGULIER ? recenter(colP, W, COLS) : runs(colP, COLS), rr = GRILLE ? even(H, ROWS) : REGULIER ? recenter(rowP, H, ROWS) : runs(rowP, ROWS);
     if (DETOURE) {
       // Les ornements fins debordent des plages sombres : chaque case va jusqu'au milieu des espaces voisins,
       // puis se resserre sur ses pixels opaques
@@ -151,9 +157,11 @@ img.onload = () => {
         for (let y = Y0; y <= Y1; y++) for (let i = X0; i <= X1; i++) if (!seen[y * W + i]) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < y0) y0 = y; if (y > y1) y1 = y }
         s = Math.max(x1 - x0, y1 - y0) * (CADRE ? 1 : 1.02); sx = (x0 + x1) / 2 - s / 2; sy = (y0 + y1) / 2 - s / 2;
       } else {
-        const side = Math.min(X1 - X0, Y1 - Y0), pad = side * INSET;
+        const side = Math.min(X1 - X0, Y1 - Y0), pad = side * (GRILLE ? INSET + .015 : INSET); // en grille, la case comprend aussi l'espace entre deux cadres
         s = side - 2 * pad; sx = (X0 + X1) / 2 - s / 2; sy = (Y0 + Y1) / 2 - s / 2;
       }
+      const rc = RECADRES[n];
+      if (rc) { sx = rc[0]; sy = rc[1]; s = rc[2] }
       // Reduction en deux temps, plus douce qu'un seul saut
       const m = document.createElement('canvas'); m.width = m.height = SIZE * 2;
       const mx = m.getContext('2d'); mx.imageSmoothingQuality = 'high'; mx.drawImage(c, sx, sy, s, s, 0, 0, SIZE * 2, SIZE * 2);

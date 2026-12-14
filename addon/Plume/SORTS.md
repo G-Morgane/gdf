@@ -16,7 +16,7 @@ bun scripts/hunter-icons-slice.ts planche.webp 3x2 tir-des-arcanes,morsure-de-se
 
 Les cases sont trouvées et rognées toutes seules, puis lues de gauche à droite et de haut en bas. Chaque icône devient un TGA 128×128, avec un aperçu PNG dans `art/`, et elle est notée dans `perso.json`. Le générateur des icônes provisoires (`bun scripts/hunter-icons.ts`) n'y touche plus.
 
-**Déjà peintes à la main** : Tir des arcanes, Morsure de serpent, Visée, Flèches multiples, Salve, Marque du chasseur (planche 1) ; Piège givrant, Piège de givre, Piège d'immolation, Piège explosif, Feindre la mort, Intimidation (planche 2) ; Coupure d'ailes, Invocation de faucon, Tir rapide, Trait de choc, Guérison du familier, Aura de précision (planche 3) ; Attaque, Suis, Grondement, Morsure, Griffe, Célérité du familier (planche 4) ; Reste, Défensif, Passif, Aide, Agressif, Appel du familier (planche 5) ; les 8 pistages (planche 6) ; Sabre-de-l'aube rayé, Camouflage dans l'ombre (planche 7) ; Tir automatique, Tir assuré, Flèche de dispersion, Tir bâillonnant, Tir tranquillisant, Tir provocateur (planche 8) ; Piqûre de scorpide, Morsure de vipère, Piqûre de wyverne, Fusée éclairante, Détournement, Piège à serpents (planche 9) ; Aspects du faucon, du singe, du guépard, de la meute, de la vipère et de la bête (planche 10) ; Attaque du raptor, Morsure de la mangouste, Contre-attaque, Désengagement, Dissuasion, Promptitude (planche 11) ; Renvoyer, Ressusciter et Nourrir le familier, Courroux bestial, Ordre de tuer, Apprivoiser une bête (planche 12) ; Aspect de la nature, Connaissance des bêtes, Œil de la bête, Effrayer une bête (planche 13).
+**Déjà peintes à la main** : Tir des arcanes, Morsure de serpent, Visée, Flèches multiples, Salve, Marque du chasseur (planche 1) ; Piège givrant, Piège de givre, Piège d'immolation, Piège explosif, Feindre la mort, Intimidation (planche 2) ; Coupure d'ailes, Invocation de faucon, Tir rapide, Trait de choc, Guérison du familier, Aura de précision (planche 3) ; Attaque, Suis, Grondement, Morsure, Griffe, Célérité du familier (planche 4) ; Reste, Défensif, Passif, Aide, Agressif, Appel du familier (planche 5) ; les 8 pistages (planche 6, refaits sur `art/planche-autre-11.webp`) ; Sabre-de-l'aube rayé, Camouflage dans l'ombre (planche 7) ; Tir automatique, Tir assuré, Flèche de dispersion, Tir bâillonnant, Tir tranquillisant, Tir provocateur (planche 8) ; Piqûre de scorpide, Morsure de vipère, Piqûre de wyverne, Fusée éclairante, Détournement, Piège à serpents (planche 9) ; Aspects du faucon, du singe, du guépard, de la meute, de la vipère et de la bête (planche 10) ; Attaque du raptor, Morsure de la mangouste, Contre-attaque, Désengagement, Dissuasion, Promptitude (planche 11) ; Renvoyer, Ressusciter et Nourrir le familier, Courroux bestial, Ordre de tuer, Apprivoiser une bête (planche 12) ; Aspect de la nature, Connaissance des bêtes, Œil de la bête, Effrayer une bête (planche 13) ; Guérison du familier refaite sur `art/planche-autre-10.webp`.
 
 **Paladin, peintes une par une** (une image par sort, cadre doré gardé, découpée avec `1x1 --cadre` : seul le fond hors du cadre, dans les coins arrondis, devient transparent) : les 9 sceaux et jugements, les bénédictions, les 7 auras, 15 sorts de soin et de protection, 12 de combat, 4 utilitaires et montures.
 
@@ -153,17 +153,18 @@ Pour ajouter un sort qui manque : ajoute une ligne dans `Data.lua` (`[id] = "nom
 
 ## Suivi des faucons (Invocation de faucon)
 
-Deux médaillons côte à côte, un par faucon (2 au maximum). Le médaillon plein se vide de haut en bas pendant les 18 s de vie du faucon, avec le temps restant écrit dessous ; un 3e faucon remplace celui qui expire le plus tôt.
+Deux médaillons côte à côte, un par faucon (2 au maximum). Libre, le médaillon est plein et brille doucement. Une fois le faucon invoqué, il devient gris avec le temps restant écrit dessous, et se remplit par le bas pendant les 18 s de vie du faucon ; un 3e faucon remplace celui qui expire le plus tôt.
 
 | Image | Fichier |
 |---|---|
-| Faucon absent | `faucon-vide.tga` |
-| Faucon présent | `faucon-plein.tga` |
+| Faucon invoqué (gris, sous le remplissage) | `faucon-vide.tga` |
+| Faucon libre, et remplissage | `faucon-plein.tga` |
 
 Découpées avec `--detoure` : le dessin garde sa forme ronde, le fond est transparent.
 
 - `/chi faucon` : déverrouille le cadre pour le glisser ailleurs, puis le refixe
 - `/chi faucon test` : invoque un faucon fictif pour voir le rendu
+- `/chi faucon taille 1.5` : grossit les médaillons (1.25 par défaut)
 - `/chi faucon duree 20` : change la durée si un talent la modifie
 - `/chi faucon reset` : remet le cadre à sa place ; `/chi faucon cache` : le masque ou le réaffiche
 
@@ -288,3 +289,5 @@ Auras lues par le nom tiré de l'id (25780, 25771, 20925, 20128), avec le nom fr
 Commandes : `/chi gardien` (déverrouiller pour glisser, tous les blocs montrés), `/chi gardien test` (15 s de démonstration), `/chi gardien cache`, `/chi gardien reset`.
 
 Textures (`gardien-*.tga`) converties par `bun scripts/plume-ornement.ts <image> <fichier> --rogne --taille=128` (barre : `--taille=512x32`).
+
+Les planches `planche-autre-8` à `planche-autre-12` viennent de l'autre poste (numérotées autrement que les planches 8 à 13 d'ici). Un cadre allongé avait été préparé là-bas (`scripts/hunter-icons-cadre.ts`) mais il était désactivé : la réécriture des ornements en quatre angles ne le reprend pas.

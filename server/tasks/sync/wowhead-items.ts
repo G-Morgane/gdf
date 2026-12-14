@@ -13,16 +13,18 @@ export default defineTask({
     const db = useDb()
     // payload.ids : objets a lire en premier (ex. ceux d'une page qu'on vient d'ouvrir)
     const first = Array.isArray(payload?.ids) ? (payload.ids as unknown[]).map(Number).filter(n => n > 0) : []
-    const [chars, catalog, known] = await Promise.all([
+    const [chars, catalog, crafted, known] = await Promise.all([
       db.select({ equipment: schema.characters.equipment }).from(schema.characters),
       db.select({ id: schema.items.wowItemId }).from(schema.items).where(isNotNull(schema.items.wowItemId)),
+      // Objets fabriques par les recettes connues (icones de l'atelier des metiers)
+      db.selectDistinct({ id: schema.recipes.itemId }).from(schema.recipes).where(isNotNull(schema.recipes.itemId)),
       // Fiches deja la, sauf celles d'avant l'ajout des stats (a relire)
       db.select({ id: schema.wowheadItems.wowItemId }).from(schema.wowheadItems).where(isNotNull(schema.wowheadItems.stats))
     ])
     const have = new Set(known.map(k => k.id))
     const notFound = await db.select({ id: schema.wowheadItems.wowItemId }).from(schema.wowheadItems).where(and(eq(schema.wowheadItems.found, false), isNull(schema.wowheadItems.stats)))
     for (const n of notFound) have.add(n.id)
-    const wanted = new Set([...chars.flatMap(c => c.equipment.map(e => e.itemId)), ...catalog.map(c => c.id!)])
+    const wanted = new Set([...chars.flatMap(c => c.equipment.map(e => e.itemId)), ...catalog.map(c => c.id!), ...RAID_CRAFTS.map(r => r.itemId), ...crafted.map(c => c.id!)])
     const todo = [...new Set([...first, ...wanted])].filter(id => id > 0 && !have.has(id)).slice(0, PER_RUN)
 
     let done = 0

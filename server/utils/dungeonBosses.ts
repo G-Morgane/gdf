@@ -1,13 +1,10 @@
+import { DUNGEON_BY_ZONE } from '../../shared/utils/dungeonCatalog'
+
 /**
  * Donjons Classic : nom affiche et boss (noms anglais Wowhead) vers zone.
  * Sert quand la page BiS cite le boss sans sa zone. Les zones vues sur d'autres pages completent cette table.
  */
-export const DUNGEON_NAMES: Record<number, string> = {
-  209: 'Donjon d\'Ombrecroc', 491: 'Kraal de Tranchebauge', 717: 'La Prison', 718: 'Cavernes des Lamentations', 719: 'Profondeurs de Brassenoire',
-  721: 'Gnomeregan', 722: 'Souilles de Tranchebauge', 796: 'Monastère Écarlate', 1176: 'Zul\'Farrak', 1337: 'Uldaman', 1477: 'Temple englouti',
-  1581: 'Les Mortemines', 1583: 'Pic Rochenoire', 1584: 'Profondeurs de Rochenoire', 2017: 'Stratholme', 2057: 'Scholomance',
-  2100: 'Maraudon', 2437: 'Gouffre de Ragefeu', 2557: 'Hache-Tripes'
-}
+export const DUNGEON_NAMES: Record<number, string> = Object.fromEntries(Object.entries(DUNGEON_BY_ZONE).map(([id, d]) => [Number(id), d.name]))
 
 const BOSSES: Record<number, string[]> = {
   1584: ['High Interrogator Gerstahn', 'Lord Roccor', 'Houndmaster Grebmar', 'Gorosh the Dervish', 'Grizzle', 'Eviscerator', 'Ok\'thor the Breaker', 'Anub\'shiah', 'Hedrum the Creeper',

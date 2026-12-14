@@ -59,7 +59,7 @@ export default defineEventHandler(async (event) => {
       const f = b.item.wowItemId ? fiches.get(b.item.wowItemId) : undefined
       if (!f?.zoneId || !DUNGEON_ZONES.has(f.zoneId)) continue
       if (wornSlot({ ...b.item, frName: f.name }, c.equipment)) continue
-      const z = zone(f.zoneId, f.zoneName ?? `Zone ${f.zoneId}`)
+      const z = zone(f.zoneId, DUNGEON_NAMES[f.zoneId] ?? f.zoneName ?? `Zone ${f.zoneId}`)
       const e = z.entries.get(c.name) ?? z.entries.set(c.name, { ...member, avatar: c.avatar, race: c.race, score: 0, slots: 0, items: [] }).get(c.name)!
       const known = e.items.find(i => i.id === b.item.id)
       if (known) known.inList = true
@@ -89,5 +89,8 @@ export default defineEventHandler(async (event) => {
     }
   }).sort((a, b) => b.score - a.score)
 
-  return { dungeons, unmapped, imported: Object.keys(lists).length }
+  // Tous les personnages et leur niveau : qui peut faire un donjon de sa tranche
+  const roster = chars.filter(c => c.level != null).map(c => ({ name: c.name, className: c.className, level: c.level!, role: (wowheadSpec(c.className, c.specName)?.role ?? '') as Role | '' }))
+
+  return { dungeons, unmapped, roster, imported: Object.keys(lists).length }
 })

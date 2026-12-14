@@ -7,7 +7,7 @@ const { formatDate } = useWow()
   <div class="space-y-4">
     <div class="flex items-center gap-4">
       <h1 class="text-2xl font-semibold">Logs</h1>
-      <UBadge class="ml-auto" color="neutral" variant="subtle">Données de démonstration, Warcraft Logs branché en décembre</UBadge>
+      <UBadge v-if="!reports?.some(r => !r.code.startsWith('demo'))" class="ml-auto" color="neutral" variant="subtle">Données de démonstration, Warcraft Logs branché en décembre</UBadge>
     </div>
     <ul class="divide-y divide-neutral-200 dark:divide-neutral-800 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900">
       <li v-for="r in reports" :key="r.code" class="p-4 flex flex-wrap items-center gap-4">

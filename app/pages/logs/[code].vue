@@ -32,7 +32,7 @@ const fmtDuration = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padSt
         <div v-for="f in data.fights" :key="f.id" class="rounded border px-3 py-2 text-sm min-w-36" :class="f.kill ? 'border-green-600/40 bg-green-600/5' : 'border-red-500/40 bg-red-500/5'">
           <p class="font-medium">{{ f.name }}</p>
           <p class="text-xs text-neutral-500">{{ f.kill ? 'Kill' : 'Wipe' }} en {{ fmtDuration(f.durationSec) }}, {{ f.deaths }} mort(s)</p>
-          <p class="text-xs">Parse moyen <ParseBadge :value="f.avgParse" /></p>
+          <p v-if="f.avgParse != null" class="text-xs">Parse moyen <ParseBadge :value="f.avgParse" /></p>
         </div>
       </div>
     </UCard>

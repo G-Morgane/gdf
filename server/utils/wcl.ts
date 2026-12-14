@@ -5,6 +5,8 @@
  * l'URL de base est parametrable pour basculer le moment venu.
  */
 const OAUTH_URL = 'https://www.warcraftlogs.com/oauth/token'
+// L'API www sert aussi les rapports et classements Forever (zone 3003). forever.warcraftlogs.com/api exige
+// d'inscrire la cle aux nouvelles limites de debit (profil WCL) : WCL_API_URL permet d'y basculer
 const API_URL = process.env.WCL_API_URL ?? 'https://www.warcraftlogs.com/api/v2/client'
 
 let cachedToken: { value: string, expiresAt: number } | null = null
@@ -79,7 +81,7 @@ export function fightDetailsQuery(castFilter: string, avoidFilter: string | null
 
 /** Rankings par joueur pour un combat (parse %, amount). metric = dps | hps */
 export const FIGHT_RANKINGS_QUERY = /* GraphQL */ `
-  query FightRankings($code: String!, $fightIds: [Int]!, $metric: CharacterRankingMetricType!) {
+  query FightRankings($code: String!, $fightIds: [Int]!, $metric: ReportRankingMetricType!) {
     reportData {
       report(code: $code) {
         rankings(fightIDs: $fightIds, playerMetric: $metric)

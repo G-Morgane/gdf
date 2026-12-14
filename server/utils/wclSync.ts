@@ -29,8 +29,10 @@ const entriesOf = (table: any): TableEntry[] => table?.data?.entries ?? []
 function roleFor(rankingRole: string | undefined, className: string | null, spec?: string) {
   if (rankingRole === 'tanks') return 'Tank'
   if (rankingRole === 'healers') return 'Healer'
-  const r = inferRole(className ?? undefined, spec)
-  return r === 'Tank' || r === 'Healer' ? (['HUNTER', 'MAGE', 'WARLOCK'].includes(className ?? '') ? 'Ranged' : 'Melee') : r
+  // Sans classement, tank et soigneur ne se devinent pas : on ne garde que melee ou distance
+  const r = spec ? inferRole(className ?? undefined, spec) : null
+  if (r === 'Melee' || r === 'Ranged') return r
+  return ['HUNTER', 'MAGE', 'WARLOCK'].includes(className ?? '') ? 'Ranged' : 'Melee'
 }
 
 async function fetchRankings(code: string, fightIds: number[]) {
@@ -61,6 +63,12 @@ export async function syncWclReport(code: string) {
   }).onConflictDoUpdate({ target: schema.logReports.code, set: { title: report.title, endAt: new Date(report.endTime), raw: { fights }, syncedAt: new Date() } })
 
   const rankings = await fetchRankings(code, fights.filter(f => f.kill).map(f => f.id))
+  // WCL ne classe que les kills : le role et la spe vus sur un kill valent pour les wipes du meme rapport
+  const rankByPlayer = new Map<string, { role: string, c: RankingCharacter }>()
+  for (const [key, rank] of Object.entries(rankings)) {
+    const name = key.slice(key.indexOf(':') + 1)
+    if (!rankByPlayer.has(name)) rankByPlayer.set(name, rank)
+  }
   const perfs: Array<typeof schema.playerPerformances.$inferInsert> = []
 
   for (const f of fights) {
@@ -83,7 +91,8 @@ export async function syncWclReport(code: string) {
       if (!actor) continue
       const className = toClassFile(actor.subType)
       const rank = rankings[`${f.id}:${actor.name}`]
-      const role = roleFor(rank?.role, className, rank?.c.spec)
+      const known = rank ?? rankByPlayer.get(actor.name)
+      const role = roleFor(known?.role, className, known?.c.spec)
       const main = role === 'Healer' ? healing.get(pid) : damage.get(pid)
       const heal = healing.get(pid)
       const combatant = combatants.get(pid)
@@ -106,11 +115,12 @@ export async function syncWclReport(code: string) {
           return { atSec: Math.round(atSec), pct: atSec / durationSec, ability: d.killingBlow?.name ?? 'Inconnu' }
         }),
         avoidable: avoidFilter ? { amount: avoid?.total ?? 0, raidMedian: avoidMedian, topAbility: avoid?.abilities?.sort((a, b) => b.total - a.total)[0]?.name ?? avoidList?.[0] } : undefined,
-        overhealPercent: heal?.total ? Math.round(100 * (heal.overheal ?? 0) / (heal.total + (heal.overheal ?? 0))) : null
+        // la table Healing de WCL n'a pas toujours de champ overheal (absent sur Forever) : inconnu plutot que 0 %
+        overhealPercent: heal?.total && heal.overheal != null ? Math.round(100 * (heal.overheal ?? 0) / (heal.total + (heal.overheal ?? 0))) : null
       }
       perfs.push({
         reportCode: code, fightId: f.id, encounterName: f.name, characterName: actor.name, className,
-        specName: rank?.c.spec ?? null, role, metric: role === 'Healer' ? 'hps' : 'dps',
+        specName: known?.c.spec ?? null, role, metric: role === 'Healer' ? 'hps' : 'dps',
         amount: rank?.c.amount ?? (main?.total ? Math.round(main.total / durationSec) : null),
         parsePercent: rank?.c.rankPercent ?? null, ilvlParsePercent: rank?.c.bracketPercent ?? null,
         deaths: myDeaths.length,
